@@ -59,6 +59,7 @@ export async function GET() {
       durationMinutes: exam.durationMinutes,
       totalMarks: exam.totalMarks,
       allowDocumentUpload: exam.allowDocumentUpload,
+      questionPaperUrl: exam.questionPaperUrl,
       questions: parsedQuestions,
       submission: exam.submissions[0] || null,
     };

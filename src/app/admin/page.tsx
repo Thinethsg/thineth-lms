@@ -89,7 +89,14 @@ interface AdminOverview {
     createdAt: string;
     course: { title: string; monthLabel: string };
   }>;
-  exams: Array<{ id: string; title: string; totalMarks: number; course: { title: string } }>;
+  exams: Array<{
+    id: string;
+    title: string;
+    totalMarks: number;
+    durationMinutes: number;
+    questionPaperUrl: string | null;
+    course: { title: string };
+  }>;
   submissions: Array<{
     id: string;
     score: number | null;
@@ -179,7 +186,9 @@ export default function TeacherAdminPage() {
     endsAt: "",
     durationMinutes: 60,
     totalMarks: 100,
+    questionPaperUrl: "",
   });
+  const [examPaperFile, setExamPaperFile] = useState<File | null>(null);
 
   const [deliveryForm, setDeliveryForm] = useState({
     userId: "",
@@ -351,13 +360,34 @@ export default function TeacherAdminPage() {
 
   async function createExam(e: React.FormEvent) {
     e.preventDefault();
-    await fetch("/api/admin/exams", {
+    const fd = new FormData();
+    fd.append("courseId", examForm.courseId);
+    fd.append("title", examForm.title);
+    fd.append("description", examForm.description);
+    fd.append("startsAt", examForm.startsAt);
+    fd.append("endsAt", examForm.endsAt);
+    fd.append("durationMinutes", String(examForm.durationMinutes));
+    fd.append("totalMarks", String(examForm.totalMarks));
+    fd.append("questionPaperUrl", examForm.questionPaperUrl);
+    if (examPaperFile) fd.append("questionPaperFile", examPaperFile);
+
+    const res = await fetch("/api/admin/exams", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(examForm),
+      body: fd,
     });
-    setBanner("Timed exam created.");
-    setExamForm((f) => ({ ...f, title: "", description: "" }));
+    const resData = await res.json();
+    if (!res.ok) {
+      setBanner(`Error: ${resData.error || "Failed to publish exam."}`);
+      return;
+    }
+    setBanner("Timed exam & question paper published.");
+    setExamForm((f) => ({
+      ...f,
+      title: "",
+      description: "",
+      questionPaperUrl: "",
+    }));
+    setExamPaperFile(null);
     await loadOverview();
   }
 
@@ -1023,10 +1053,112 @@ export default function TeacherAdminPage() {
                 onChange={(e) => setExamForm({ ...examForm, endsAt: e.target.value })}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+              <input
+                type="number"
+                required
+                min={5}
+                placeholder="Duration (Minutes)"
+                value={examForm.durationMinutes}
+                onChange={(e) =>
+                  setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })
+                }
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                required
+                min={1}
+                placeholder="Total Marks"
+                value={examForm.totalMarks}
+                onChange={(e) =>
+                  setExamForm({ ...examForm, totalMarks: Number(e.target.value) })
+                }
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Instructions / Description (optional)"
+                value={examForm.description}
+                onChange={(e) => setExamForm({ ...examForm, description: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+              />
+
+              {/* Question Paper Portal inside Publish Exam */}
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 sm:col-span-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                  Question Paper Portal (Optional PDF / Image / Link)
+                </h3>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-blue-300 bg-white p-3 text-center hover:border-blue-500">
+                    <Upload className="h-4 w-4 text-blue-600" />
+                    <span className="mt-1 text-xs font-semibold text-slate-700">
+                      Upload Question Paper (PDF, DOCX, Image)
+                    </span>
+                    <span className="mt-0.5 text-[11px] text-slate-500">
+                      {examPaperFile ? examPaperFile.name : "Click to attach file"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.txt,image/*"
+                      className="hidden"
+                      onChange={(e) => setExamPaperFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  <div className="flex flex-col justify-center">
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Or Paste Question Paper Link (Google Drive / URL)
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://drive.google.com/..."
+                      value={examForm.questionPaperUrl}
+                      onChange={(e) =>
+                        setExamForm({ ...examForm, questionPaperUrl: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <button className="rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white sm:col-span-2">
                 Publish Exam
               </button>
             </form>
+
+            {/* Published Exams & Question Papers */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Published Exams &amp; Question Papers ({data?.exams?.length || 0})
+              </h2>
+              <div className="space-y-2.5">
+                {data?.exams.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900">{ex.title}</span>{" "}
+                      <span className="text-slate-500">
+                        ({ex.course.title} • {ex.durationMinutes} mins • {ex.totalMarks} marks)
+                      </span>
+                    </div>
+                    {ex.questionPaperUrl ? (
+                      <a
+                        href={ex.questionPaperUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-blue-600"
+                      >
+                        View Question Paper
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">No paper attached</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="mb-4 text-base font-bold text-slate-900">

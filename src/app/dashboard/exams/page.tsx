@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Timer, Upload, Award, CheckCircle2, FileText } from "lucide-react";
+import { Timer, Upload, Award, CheckCircle2, FileText, Download } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 
 interface ExamQuestion {
@@ -20,6 +20,7 @@ interface ExamItem {
   durationMinutes: number;
   totalMarks: number;
   allowDocumentUpload: boolean;
+  questionPaperUrl: string | null;
   questions: ExamQuestion[];
   submission: {
     id: string;
@@ -143,6 +144,29 @@ export default function ExamPortalPage() {
             </div>
 
             <form onSubmit={handleSubmitExam} className="space-y-6">
+              {activeExam.questionPaperUrl && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                  <div>
+                    <div className="text-sm font-bold text-blue-900">
+                      Exam Question Paper Available
+                    </div>
+                    <p className="text-xs text-blue-700">
+                      Open or download the question paper before uploading your answer script.
+                    </p>
+                  </div>
+                  <a
+                    href={activeExam.questionPaperUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                  >
+                    <Download className="h-4 w-4" />
+                    View / Download Question Paper
+                  </a>
+                </div>
+              )}
+
               {activeExam.questions.map((q, idx) => (
                 <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-sm font-bold text-slate-900">
@@ -236,6 +260,17 @@ export default function ExamPortalPage() {
                     Duration: <strong>{exam.durationMinutes} mins</strong> • Total Marks:{" "}
                     <strong>{exam.totalMarks}</strong>
                   </p>
+                  {exam.questionPaperUrl && (
+                    <a
+                      href={exam.questionPaperUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Question Paper Attached
+                    </a>
+                  )}
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">

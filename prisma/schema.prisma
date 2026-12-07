@@ -149,6 +149,7 @@ model Exam {
   durationMinutes     Int              @default(60)
   totalMarks          Int              @default(100)
   allowDocumentUpload Boolean          @default(true)
+  questionPaperUrl    String?          // Uploaded PDF/image or external link to question paper
   questionsJson       String           @default("[]") // JSON array of MCQ/structured questions
   createdAt           DateTime         @default(now())
 
