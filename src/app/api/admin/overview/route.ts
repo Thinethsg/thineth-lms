@@ -14,6 +14,7 @@ export async function GET() {
     payments,
     liveClasses,
     recordedLessons,
+    documents,
     exams,
     submissions,
     deliveries,
@@ -62,6 +63,10 @@ export async function GET() {
       include: { course: { select: { title: true } } },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.lessonDocument.findMany({
+      include: { course: { select: { title: true, monthLabel: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
     prisma.exam.findMany({
       include: { course: { select: { title: true } } },
       orderBy: { createdAt: "desc" },
@@ -91,6 +96,7 @@ export async function GET() {
     payments,
     liveClasses,
     recordedLessons,
+    documents,
     exams,
     submissions,
     deliveries,

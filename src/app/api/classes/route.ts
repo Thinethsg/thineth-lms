@@ -15,7 +15,7 @@ export async function GET() {
 
   const enrolledCourseIds = enrollments.map((e) => e.courseId);
 
-  const [liveClasses, recordedLessons] = await Promise.all([
+  const [liveClasses, recordedLessons, documents] = await Promise.all([
     prisma.liveClass.findMany({
       where: {
         courseId: { in: enrolledCourseIds.length > 0 ? enrolledCourseIds : ["__none__"] },
@@ -38,11 +38,21 @@ export async function GET() {
       },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.lessonDocument.findMany({
+      where: {
+        courseId: { in: enrolledCourseIds.length > 0 ? enrolledCourseIds : ["__none__"] },
+      },
+      include: {
+        course: { select: { title: true, monthLabel: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
 
   return NextResponse.json({
     enrollments,
     liveClasses,
     recordedLessons,
+    documents,
   });
 }

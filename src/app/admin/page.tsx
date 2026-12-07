@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   XCircle,
   LockKeyhole,
+  FolderOpen,
+  Upload,
 } from "lucide-react";
 import { COURIER_CARRIERS, DELIVERY_STEPS, TOPMATE_PROFILE_URL } from "@/lib/constants";
 
@@ -22,6 +24,7 @@ type AdminTab =
   | "students"
   | "payments"
   | "classes"
+  | "documents"
   | "exams"
   | "deliveries"
   | "content"
@@ -77,6 +80,15 @@ interface AdminOverview {
     duration: string;
     course: { title: string };
   }>;
+  documents: Array<{
+    id: string;
+    title: string;
+    category: string;
+    description: string | null;
+    fileUrl: string;
+    createdAt: string;
+    course: { title: string; monthLabel: string };
+  }>;
   exams: Array<{ id: string; title: string; totalMarks: number; course: { title: string } }>;
   submissions: Array<{
     id: string;
@@ -131,6 +143,15 @@ export default function TeacherAdminPage() {
     feeLkr: "3500",
     description: "",
   });
+
+  const [docForm, setDocForm] = useState({
+    courseId: "",
+    title: "",
+    category: "Lesson Notes",
+    description: "",
+    externalUrl: "",
+  });
+  const [docFile, setDocFile] = useState<File | null>(null);
 
   const [liveForm, setLiveForm] = useState({
     courseId: "",
@@ -196,6 +217,7 @@ export default function TeacherAdminPage() {
       setLiveForm((f) => ({ ...f, courseId: f.courseId || firstId }));
       setRecForm((f) => ({ ...f, courseId: f.courseId || firstId }));
       setExamForm((f) => ({ ...f, courseId: f.courseId || firstId }));
+      setDocForm((f) => ({ ...f, courseId: f.courseId || firstId }));
     }
     if (d.students.length > 0) {
       setDeliveryForm((f) => ({ ...f, userId: f.userId || d.students[0].id }));
@@ -408,6 +430,39 @@ export default function TeacherAdminPage() {
     await loadOverview();
   }
 
+  async function uploadLessonDocument(e: React.FormEvent) {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("courseId", docForm.courseId);
+    fd.append("title", docForm.title);
+    fd.append("category", docForm.category);
+    fd.append("description", docForm.description);
+    fd.append("externalUrl", docForm.externalUrl);
+    if (docFile) fd.append("file", docFile);
+
+    const res = await fetch("/api/admin/documents", {
+      method: "POST",
+      body: fd,
+    });
+    const dataRes = await res.json();
+    if (!res.ok) {
+      setBanner(`Error: ${dataRes.error || "Failed to upload document."}`);
+      return;
+    }
+    setBanner(`Lesson document "${docForm.title}" published!`);
+    setDocForm((f) => ({ ...f, title: "", description: "", externalUrl: "" }));
+    setDocFile(null);
+    await loadOverview();
+  }
+
+  async function deleteLessonDocument(id: string) {
+    await fetch(`/api/admin/documents?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    setBanner("Lesson document deleted.");
+    await loadOverview();
+  }
+
   async function addTopmateNote(e: React.FormEvent) {
     e.preventDefault();
     await fetch("/api/admin/topmate", {
@@ -424,6 +479,7 @@ export default function TeacherAdminPage() {
     { id: "students", label: "Student Verification", icon: Users },
     { id: "payments", label: "Bank Slips & Payments", icon: Landmark },
     { id: "classes", label: "Zoom & Recordings", icon: Video },
+    { id: "documents", label: "Lesson Documents", icon: FolderOpen },
     { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
     { id: "content", label: "About & Support", icon: FileEdit },
@@ -779,6 +835,147 @@ export default function TeacherAdminPage() {
                 Add Recorded Lesson
               </button>
             </form>
+            </div>
+          </div>
+        )}
+
+        {/* 3b. Lesson Documents Portal */}
+        {tab === "documents" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={uploadLessonDocument}
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h1 className="text-xl font-bold text-slate-900">
+                  Lesson Documents &amp; Study Materials Portal
+                </h1>
+                <p className="mt-1 text-xs text-slate-500">
+                  Upload PDFs, Tutes, Worksheets, PowerPoint slides, or paste Google Drive/external document links for any subject.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <select
+                  value={docForm.courseId}
+                  onChange={(e) => setDocForm({ ...docForm, courseId: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {data?.courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  placeholder="Document Title (e.g., Unit 03 Tute & Notes)"
+                  value={docForm.title}
+                  onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Category (e.g., Tute, Lesson Notes, Past Paper)"
+                  value={docForm.category}
+                  onChange={(e) => setDocForm({ ...docForm, category: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <input
+                type="text"
+                placeholder="Short description (optional)"
+                value={docForm.description}
+                onChange={(e) => setDocForm({ ...docForm, description: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center hover:border-blue-400">
+                  <Upload className="h-5 w-5 text-blue-600" />
+                  <span className="mt-1.5 text-xs font-semibold text-slate-700">
+                    Upload Lesson File (PDF, DOCX, PPTX, TXT, Image)
+                  </span>
+                  <span className="mt-0.5 text-[11px] text-slate-500">
+                    {docFile ? docFile.name : "Click to select file"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,image/*"
+                    className="hidden"
+                    onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+
+                <div className="flex flex-col justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Or Paste External Document Link (Google Drive / URL)
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://drive.google.com/..."
+                    value={docForm.externalUrl}
+                    onChange={(e) => setDocForm({ ...docForm, externalUrl: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <button className="rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-700">
+                Publish Lesson Document
+              </button>
+            </form>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Published Lesson Documents ({data?.documents?.length || 0})
+              </h2>
+              {!data?.documents || data.documents.length === 0 ? (
+                <p className="text-sm text-slate-500">No lesson documents uploaded yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {data.documents.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-700">
+                            {doc.course.title}
+                          </span>
+                          <span className="rounded-md bg-slate-200 px-2 py-0.5 font-semibold text-slate-700">
+                            {doc.category}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 text-sm font-bold text-slate-900">{doc.title}</div>
+                        {doc.description && (
+                          <p className="mt-0.5 text-slate-600">{doc.description}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={doc.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-blue-600"
+                        >
+                          View / Download
+                        </a>
+                        <button
+                          onClick={() => deleteLessonDocument(doc.id)}
+                          className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

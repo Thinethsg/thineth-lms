@@ -6,7 +6,7 @@ const UPLOAD_ROOT = process.env.VERCEL
   ? path.join("/tmp", "uploads")
   : path.join(process.cwd(), "uploads");
 
-export type UploadFolder = "profiles" | "nics" | "slips" | "exams" | "feedback";
+export type UploadFolder = "profiles" | "nics" | "slips" | "exams" | "feedback" | "documents";
 
 const ALLOWED_EXTENSIONS = new Set([
   ".jpg",
@@ -14,6 +14,11 @@ const ALLOWED_EXTENSIONS = new Set([
   ".png",
   ".webp",
   ".pdf",
+  ".txt",
+  ".doc",
+  ".docx",
+  ".ppt",
+  ".pptx",
 ]);
 
 export async function saveUploadedFile(
@@ -23,7 +28,7 @@ export async function saveUploadedFile(
   const ext = path.extname(file.name).toLowerCase() || ".png";
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     throw new Error(
-      `Unsupported file type (${ext}). Allowed: JPG, PNG, WEBP, PDF.`
+      `Unsupported file type (${ext}). Allowed: PDF, DOC/DOCX, PPT/PPTX, TXT, JPG, PNG, WEBP.`
     );
   }
 

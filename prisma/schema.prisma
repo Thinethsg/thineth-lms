@@ -47,6 +47,7 @@ model Course {
   enrollments     Enrollment[]
   liveClasses     LiveClass[]
   recordedLessons RecordedLesson[]
+  documents       LessonDocument[]
   payments        Payment[]
   exams           Exam[]
 }
@@ -102,6 +103,18 @@ model RecordedLesson {
   videoUrl    String
   notesUrl    String?
   duration    String   @default("45 mins")
+  createdAt   DateTime @default(now())
+
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model LessonDocument {
+  id          String   @id @default(cuid())
+  courseId    String
+  category    String   @default("Lesson Notes") // e.g., "Lesson Notes", "Tute", "Past Paper", "Worksheet"
+  title       String
+  description String?
+  fileUrl     String
   createdAt   DateTime @default(now())
 
   course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
