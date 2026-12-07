@@ -54,3 +54,4 @@ A full-stack Learning Management System and Academy Platform built with **Next.j
 
 - **Teacher Admin** (`/teacher-login`): `teacher@thinethacademy.lk` / `Teacher@2026`
 - **Demo Student** (`/login`): Student ID `482910` / `Student@2026`
+"# thinethwebart-lms" 
