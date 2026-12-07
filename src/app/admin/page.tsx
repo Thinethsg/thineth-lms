@@ -19,6 +19,9 @@ import {
   Upload,
   Radio,
   Megaphone,
+  Calendar,
+  Clock,
+  Trash2,
 } from "lucide-react";
 import {
   COURIER_CARRIERS,
@@ -79,8 +82,11 @@ interface AdminOverview {
   liveClasses: Array<{
     id: string;
     title: string;
+    platform: string;
     scheduledAt: string;
-    zoomUrl: string;
+    durationMinutes: number;
+    zoomUrl: string | null;
+    youtubeUrl: string | null;
     course: { title: string };
     _count: { attendances: number };
   }>;
@@ -204,7 +210,9 @@ export default function TeacherAdminPage() {
     courseId: "",
     title: "",
     topic: "",
-    scheduledAt: "",
+    scheduledDate: new Date().toISOString().slice(0, 10),
+    scheduledTime: "19:00",
+    durationMinutes: "90",
     zoomUrl: "",
     meetingId: "",
     passcode: "",
@@ -214,7 +222,8 @@ export default function TeacherAdminPage() {
     courseId: "",
     title: "",
     topic: "",
-    scheduledAt: "",
+    scheduledDate: new Date().toISOString().slice(0, 10),
+    scheduledTime: "19:00",
     youtubeUrl: "",
     durationMinutes: "90",
   });
@@ -445,18 +454,49 @@ export default function TeacherAdminPage() {
 
   async function createLiveClass(e: React.FormEvent) {
     e.preventDefault();
+    const scheduledAt = new Date(
+      `${liveForm.scheduledDate}T${liveForm.scheduledTime}`
+    ).toISOString();
     await fetch("/api/admin/classes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "live", ...liveForm }),
+      body: JSON.stringify({
+        type: "live",
+        courseId: liveForm.courseId,
+        title: liveForm.title,
+        topic: liveForm.topic,
+        scheduledAt,
+        durationMinutes: Number(liveForm.durationMinutes || 90),
+        zoomUrl: liveForm.zoomUrl,
+        meetingId: liveForm.meetingId,
+        passcode: liveForm.passcode,
+      }),
     });
     setBanner("Zoom live class scheduled.");
-    setLiveForm((f) => ({ ...f, title: "", topic: "", zoomUrl: "" }));
+    setLiveForm((f) => ({
+      ...f,
+      title: "",
+      topic: "",
+      zoomUrl: "",
+      meetingId: "",
+      passcode: "",
+    }));
+    await loadOverview();
+  }
+
+  async function deleteLiveClass(id: string, title: string) {
+    await fetch(`/api/admin/classes?kind=live&id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    setBanner(`Scheduled meeting "${title}" deleted.`);
     await loadOverview();
   }
 
   async function createYoutubeLive(e: React.FormEvent) {
     e.preventDefault();
+    const scheduledAt = new Date(
+      `${ytLiveForm.scheduledDate}T${ytLiveForm.scheduledTime}`
+    ).toISOString();
     await fetch("/api/admin/classes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -466,7 +506,7 @@ export default function TeacherAdminPage() {
         courseId: ytLiveForm.courseId,
         title: ytLiveForm.title,
         topic: ytLiveForm.topic,
-        scheduledAt: ytLiveForm.scheduledAt,
+        scheduledAt,
         youtubeUrl: ytLiveForm.youtubeUrl,
         durationMinutes: Number(ytLiveForm.durationMinutes || 90),
       }),
@@ -1067,7 +1107,7 @@ export default function TeacherAdminPage() {
             <div className="grid gap-6 lg:grid-cols-2">
             <form
               onSubmit={createLiveClass}
-              className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              className="space-y-3 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm"
             >
               <h2 className="text-base font-bold text-slate-900">Schedule Zoom Live Class</h2>
               <select
@@ -1089,13 +1129,52 @@ export default function TeacherAdminPage() {
                 onChange={(e) => setLiveForm({ ...liveForm, title: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
-              <input
-                type="datetime-local"
-                required
-                value={liveForm.scheduledAt}
-                onChange={(e) => setLiveForm({ ...liveForm, scheduledAt: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Calendar className="h-3.5 w-3.5 text-blue-600" />
+                    Select Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={liveForm.scheduledDate}
+                    onChange={(e) =>
+                      setLiveForm({ ...liveForm, scheduledDate: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Clock className="h-3.5 w-3.5 text-blue-600" />
+                    Start Time *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={liveForm.scheduledTime}
+                    onChange={(e) =>
+                      setLiveForm({ ...liveForm, scheduledTime: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Duration (mins)
+                  </label>
+                  <input
+                    type="number"
+                    min={15}
+                    value={liveForm.durationMinutes}
+                    onChange={(e) =>
+                      setLiveForm({ ...liveForm, durationMinutes: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
               <input
                 type="url"
                 required
@@ -1104,7 +1183,23 @@ export default function TeacherAdminPage() {
                 onChange={(e) => setLiveForm({ ...liveForm, zoomUrl: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
-              <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  placeholder="Meeting ID (optional)"
+                  value={liveForm.meetingId}
+                  onChange={(e) => setLiveForm({ ...liveForm, meetingId: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Passcode (optional)"
+                  value={liveForm.passcode}
+                  onChange={(e) => setLiveForm({ ...liveForm, passcode: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <button className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20">
                 Publish Zoom Class
               </button>
             </form>
@@ -1182,26 +1277,103 @@ export default function TeacherAdminPage() {
                   onChange={(e) => setYtLiveForm({ ...ytLiveForm, title: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
-                <input
-                  type="datetime-local"
-                  required
-                  value={ytLiveForm.scheduledAt}
-                  onChange={(e) => setYtLiveForm({ ...ytLiveForm, scheduledAt: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Calendar className="h-3.5 w-3.5 text-rose-600" />
+                    Select Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={ytLiveForm.scheduledDate}
+                    onChange={(e) =>
+                      setYtLiveForm({ ...ytLiveForm, scheduledDate: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Clock className="h-3.5 w-3.5 text-rose-600" />
+                    Start Time *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={ytLiveForm.scheduledTime}
+                    onChange={(e) =>
+                      setYtLiveForm({ ...ytLiveForm, scheduledTime: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
                 <input
                   type="url"
                   required
                   placeholder="YouTube Live URL (youtube.com/live/... or watch?v=...)"
                   value={ytLiveForm.youtubeUrl}
                   onChange={(e) => setYtLiveForm({ ...ytLiveForm, youtubeUrl: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
                 />
               </div>
               <button className="w-full rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-700">
                 Publish YouTube Live Session
               </button>
             </form>
+            </div>
+
+            {/* Admin-Only Scheduled Meetings Manager (Zoom & YouTube) */}
+            <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Scheduled Zoom &amp; YouTube Live Meetings ({data?.liveClasses?.length || 0})
+              </h2>
+              {!data?.liveClasses || data.liveClasses.length === 0 ? (
+                <p className="text-sm text-slate-500">No live meetings scheduled yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {data.liveClasses.map((cls) => (
+                    <div
+                      key={cls.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-700">
+                            {cls.course.title}
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-bold ${
+                              cls.platform === "YOUTUBE"
+                                ? "bg-rose-100 text-rose-700"
+                                : "bg-indigo-100 text-indigo-700"
+                            }`}
+                          >
+                            {cls.platform || "ZOOM"}
+                          </span>
+                          <span className="text-slate-500">
+                            {cls._count.attendances} attended
+                          </span>
+                        </div>
+                        <div className="mt-1.5 text-sm font-bold text-slate-900">
+                          {cls.title}
+                        </div>
+                        <div className="mt-0.5 text-slate-600">
+                          {new Date(cls.scheduledAt).toLocaleString()} ({cls.durationMinutes} mins)
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => deleteLiveClass(cls.id, cls.title)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-100 px-3 py-2 font-bold text-rose-700 hover:bg-rose-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete Meeting
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

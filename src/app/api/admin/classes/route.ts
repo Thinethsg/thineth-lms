@@ -120,8 +120,19 @@ export async function DELETE(req: NextRequest) {
   }
 
   const id = req.nextUrl.searchParams.get("id") || "";
+  const kind = req.nextUrl.searchParams.get("kind") || "course";
   if (!id) {
-    return NextResponse.json({ error: "Course ID is required." }, { status: 400 });
+    return NextResponse.json({ error: "ID is required." }, { status: 400 });
+  }
+
+  if (kind === "live") {
+    await prisma.liveClass.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  }
+
+  if (kind === "recording") {
+    await prisma.recordedLesson.delete({ where: { id } });
+    return NextResponse.json({ success: true });
   }
 
   await prisma.course.delete({ where: { id } });
