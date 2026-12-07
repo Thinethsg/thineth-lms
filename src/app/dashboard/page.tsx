@@ -13,6 +13,7 @@ import {
   Clock,
 } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
+import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
 
 interface DashboardData {
   user: {
@@ -76,34 +77,23 @@ function formatCountdown(isoDate: string): string {
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
-  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [checkInClass, setCheckInClass] = useState<{
+    id: string;
+    title: string;
+    scheduledAt: string;
+    courseTitle: string;
+  } | null>(null);
+
+  async function refreshDashboard() {
+    const updated = await fetch("/api/student/dashboard")
+      .then((r) => r.json())
+      .catch(() => null);
+    if (updated) setData(updated);
+  }
 
   useEffect(() => {
-    fetch("/api/student/dashboard")
-      .then((r) => r.json())
-      .then((d) => setData(d))
-      .catch(() => {});
+    refreshDashboard();
   }, []);
-
-  async function handleJoinZoom(liveClassId: string) {
-    setJoiningId(liveClassId);
-    try {
-      const res = await fetch("/api/attendance/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ liveClassId }),
-      });
-      const result = await res.json();
-      if (res.ok && result.zoomUrl) {
-        window.open(result.zoomUrl, "_blank", "noopener,noreferrer");
-        // Refresh attendance count
-        const updated = await fetch("/api/student/dashboard").then((r) => r.json());
-        setData(updated);
-      }
-    } finally {
-      setJoiningId(null);
-    }
-  }
 
   const pct = data?.attendance.percentage ?? 0;
   const radius = 36;
@@ -181,12 +171,18 @@ export default function StudentDashboardPage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => handleJoinZoom(cls.id)}
-                      disabled={joiningId === cls.id}
+                      onClick={() =>
+                        setCheckInClass({
+                          id: cls.id,
+                          title: cls.title,
+                          scheduledAt: cls.scheduledAt,
+                          courseTitle: cls.course.title,
+                        })
+                      }
                       className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
                     >
                       <Video className="h-4 w-4" />
-                      {joiningId === cls.id ? "Recording..." : "Join Zoom"}
+                      Join Zoom
                       <ExternalLink className="h-3 w-3" />
                     </button>
                   </div>
@@ -392,6 +388,16 @@ export default function StudentDashboardPage() {
           </div>
         </div>
       </div>
+
+      {checkInClass && (
+        <ZoomCheckInModal
+          liveClass={checkInClass}
+          defaultName={data?.user?.fullName}
+          defaultStudentId={data?.user?.studentId}
+          onClose={() => setCheckInClass(null)}
+          onJoined={refreshDashboard}
+        />
+      )}
     </StudentShell>
   );
 }

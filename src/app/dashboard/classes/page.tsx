@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Video, PlayCircle, Download, ExternalLink, CheckCircle2, FileText } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
+import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
 
 interface LiveClassItem {
   id: string;
@@ -44,7 +45,16 @@ export default function ClassesPortalPage() {
   const [documents, setDocuments] = useState<LessonDocumentItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activeVideo, setActiveVideo] = useState<RecordedLessonItem | null>(null);
-  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [studentInfo, setStudentInfo] = useState<{
+    fullName: string;
+    studentId: string | null;
+  }>({ fullName: "", studentId: null });
+  const [checkInClass, setCheckInClass] = useState<{
+    id: string;
+    title: string;
+    scheduledAt: string;
+    courseTitle: string;
+  } | null>(null);
 
   async function loadClasses() {
     const res = await fetch("/api/classes");
@@ -53,30 +63,13 @@ export default function ClassesPortalPage() {
       setLiveClasses(data.liveClasses || []);
       setRecordings(data.recordedLessons || []);
       setDocuments(data.documents || []);
+      if (data.student) setStudentInfo(data.student);
     }
   }
 
   useEffect(() => {
     loadClasses();
   }, []);
-
-  async function handleJoinZoom(liveClassId: string) {
-    setJoiningId(liveClassId);
-    try {
-      const res = await fetch("/api/attendance/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ liveClassId }),
-      });
-      const data = await res.json();
-      if (res.ok && data.zoomUrl) {
-        window.open(data.zoomUrl, "_blank", "noopener,noreferrer");
-        await loadClasses();
-      }
-    } finally {
-      setJoiningId(null);
-    }
-  }
 
   const categories = ["All", ...Array.from(new Set(recordings.map((r) => r.category)))];
   const filteredRecordings =
@@ -169,14 +162,18 @@ export default function ClassesPortalPage() {
                     </div>
 
                     <button
-                      onClick={() => handleJoinZoom(cls.id)}
-                      disabled={joiningId === cls.id}
+                      onClick={() =>
+                        setCheckInClass({
+                          id: cls.id,
+                          title: cls.title,
+                          scheduledAt: cls.scheduledAt,
+                          courseTitle: cls.course.title,
+                        })
+                      }
                       className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700"
                     >
                       <Video className="h-4 w-4" />
-                      {joiningId === cls.id
-                        ? "Recording Attendance..."
-                        : "Join Zoom & Record Attendance"}
+                      Fill Check-In &amp; Join Zoom
                       <ExternalLink className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -300,6 +297,16 @@ export default function ClassesPortalPage() {
           )}
         </section>
       </div>
+
+      {checkInClass && (
+        <ZoomCheckInModal
+          liveClass={checkInClass}
+          defaultName={studentInfo.fullName}
+          defaultStudentId={studentInfo.studentId}
+          onClose={() => setCheckInClass(null)}
+          onJoined={loadClasses}
+        />
+      )}
     </StudentShell>
   );
 }

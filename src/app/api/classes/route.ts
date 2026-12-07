@@ -50,6 +50,10 @@ export async function GET() {
   ]);
 
   return NextResponse.json({
+    student: {
+      fullName: session.fullName,
+      studentId: session.studentId,
+    },
     enrollments,
     liveClasses,
     recordedLessons,

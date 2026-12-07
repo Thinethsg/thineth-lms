@@ -10,6 +10,9 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const liveClassId = String(body.liveClassId || "").trim();
+  const checkInName = body.checkInName ? String(body.checkInName).trim() : session.fullName;
+  const studentCode = body.studentCode ? String(body.studentCode).trim() : session.studentId;
+  const deviceNote = body.deviceNote ? String(body.deviceNote).trim() : null;
 
   if (!liveClassId) {
     return NextResponse.json({ error: "liveClassId is required." }, { status: 400 });
@@ -46,10 +49,18 @@ export async function POST(req: NextRequest) {
         liveClassId: liveClass.id,
       },
     },
-    update: { joinedAt: new Date() },
+    update: {
+      joinedAt: new Date(),
+      checkInName,
+      studentCode,
+      deviceNote,
+    },
     create: {
       userId: session.userId,
       liveClassId: liveClass.id,
+      checkInName,
+      studentCode,
+      deviceNote,
     },
   });
 
