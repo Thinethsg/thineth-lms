@@ -41,7 +41,15 @@ interface AdminOverview {
     nicBackUrl: string | null;
     verificationStatus: string;
   }>;
-  courses: Array<{ id: string; title: string; monthLabel: string; feeLkr: number }>;
+  courses: Array<{
+    id: string;
+    title: string;
+    subtitle: string | null;
+    description: string;
+    monthLabel: string;
+    feeLkr: number;
+    isActive: boolean;
+  }>;
   payments: Array<{
     id: string;
     method: string;
@@ -116,6 +124,14 @@ export default function TeacherAdminPage() {
   const [banner, setBanner] = useState<string | null>(null);
 
   // Forms state
+  const [courseForm, setCourseForm] = useState({
+    title: "",
+    subtitle: "",
+    monthLabel: "December 2026",
+    feeLkr: "3500",
+    description: "",
+  });
+
   const [liveForm, setLiveForm] = useState({
     courseId: "",
     title: "",
@@ -232,6 +248,58 @@ export default function TeacherAdminPage() {
       }),
     });
     setBanner(`Payment ${status}. Student course access updated.`);
+    await loadOverview();
+  }
+
+  async function createCourse(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/classes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "course",
+        title: courseForm.title,
+        subtitle: courseForm.subtitle,
+        monthLabel: courseForm.monthLabel,
+        feeLkr: Number(courseForm.feeLkr || 3500),
+        description: courseForm.description,
+      }),
+    });
+    const created = await res.json();
+    setBanner(`Subject "${courseForm.title}" added and ready for classes & exams.`);
+    setCourseForm({
+      title: "",
+      subtitle: "",
+      monthLabel: "December 2026",
+      feeLkr: "3500",
+      description: "",
+    });
+    await loadOverview();
+    if (created?.course?.id) {
+      setLiveForm((f) => ({ ...f, courseId: created.course.id }));
+      setRecForm((f) => ({ ...f, courseId: created.course.id }));
+      setExamForm((f) => ({ ...f, courseId: created.course.id }));
+    }
+  }
+
+  async function updateCourse(
+    id: string,
+    updates: { title: string; monthLabel: string; feeLkr: number }
+  ) {
+    await fetch("/api/admin/classes", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...updates }),
+    });
+    setBanner(`Subject "${updates.title}" updated.`);
+    await loadOverview();
+  }
+
+  async function deleteCourse(id: string, title: string) {
+    await fetch(`/api/admin/classes?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    setBanner(`Subject "${title}" removed.`);
     await loadOverview();
   }
 
@@ -566,9 +634,63 @@ export default function TeacherAdminPage() {
           </div>
         )}
 
-        {/* 3. Zoom Classes & Recorded Lessons */}
+        {/* 3. Subjects, Zoom Classes & Recorded Lessons */}
         {tab === "classes" && (
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            {/* Subject / Course Manager */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="mb-4">
+                <h2 className="text-base font-bold text-slate-900">
+                  Manage Subjects &amp; Courses (Adaptable to Any Subject)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Add your own subjects (e.g., Physics, Chemistry, Combined Maths, Accounting, English, ICT) or rename existing ones. All dropdowns below update automatically.
+                </p>
+              </div>
+
+              <form onSubmit={createCourse} className="grid gap-3 sm:grid-cols-5">
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter Subject / Course Name (e.g., Combined Maths)"
+                  value={courseForm.title}
+                  onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Batch / Month (e.g., 2026 A/L)"
+                  value={courseForm.monthLabel}
+                  onChange={(e) => setCourseForm({ ...courseForm, monthLabel: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="number"
+                  required
+                  placeholder="Fee (LKR)"
+                  value={courseForm.feeLkr}
+                  onChange={(e) => setCourseForm({ ...courseForm, feeLkr: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button className="rounded-xl bg-slate-900 py-2 text-sm font-bold text-white hover:bg-blue-600">
+                  + Add Subject
+                </button>
+              </form>
+
+              <div className="mt-4 space-y-2">
+                {data?.courses.map((c) => (
+                  <SubjectRow
+                    key={c.id}
+                    course={c}
+                    onUpdate={updateCourse}
+                    onDelete={deleteCourse}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
             <form
               onSubmit={createLiveClass}
               className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
@@ -657,6 +779,7 @@ export default function TeacherAdminPage() {
                 Add Recorded Lesson
               </button>
             </form>
+            </div>
           </div>
         )}
 
@@ -1076,6 +1199,69 @@ function TicketReplier({
           Reply
         </button>
       </div>
+    </div>
+  );
+}
+
+function SubjectRow({
+  course,
+  onUpdate,
+  onDelete,
+}: {
+  course: AdminOverview["courses"][number];
+  onUpdate: (
+    id: string,
+    updates: { title: string; monthLabel: string; feeLkr: number }
+  ) => Promise<void>;
+  onDelete: (id: string, title: string) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(course.title);
+  const [monthLabel, setMonthLabel] = useState(course.monthLabel);
+  const [feeLkr, setFeeLkr] = useState(String(course.feeLkr));
+
+  return (
+    <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-6 sm:items-center">
+      <input
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Subject Name"
+        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold sm:col-span-2"
+      />
+      <input
+        type="text"
+        value={monthLabel}
+        onChange={(e) => setMonthLabel(e.target.value)}
+        placeholder="Batch / Month"
+        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+      />
+      <input
+        type="number"
+        value={feeLkr}
+        onChange={(e) => setFeeLkr(e.target.value)}
+        placeholder="Fee (LKR)"
+        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+      />
+      <button
+        type="button"
+        onClick={() =>
+          onUpdate(course.id, {
+            title: title.trim() || course.title,
+            monthLabel: monthLabel.trim() || course.monthLabel,
+            feeLkr: Number(feeLkr || course.feeLkr),
+          })
+        }
+        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
+      >
+        Save
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelete(course.id, course.title)}
+        className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
+      >
+        Delete
+      </button>
     </div>
   );
 }

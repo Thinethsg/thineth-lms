@@ -57,3 +57,45 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ error: "Invalid class type." }, { status: 400 });
 }
+
+export async function PATCH(req: NextRequest) {
+  const session = await requireSession("teacher");
+  if (!session) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await req.json();
+  const id = String(body.id || "");
+  if (!id) {
+    return NextResponse.json({ error: "Course ID is required." }, { status: 400 });
+  }
+
+  const course = await prisma.course.update({
+    where: { id },
+    data: {
+      ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
+      ...(body.subtitle !== undefined ? { subtitle: body.subtitle ? String(body.subtitle).trim() : null } : {}),
+      ...(body.description !== undefined ? { description: String(body.description) } : {}),
+      ...(body.monthLabel !== undefined ? { monthLabel: String(body.monthLabel).trim() } : {}),
+      ...(body.feeLkr !== undefined ? { feeLkr: Number(body.feeLkr) } : {}),
+      ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
+    },
+  });
+
+  return NextResponse.json({ success: true, course });
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await requireSession("teacher");
+  if (!session) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) {
+    return NextResponse.json({ error: "Course ID is required." }, { status: 400 });
+  }
+
+  await prisma.course.delete({ where: { id } });
+  return NextResponse.json({ success: true });
+}
