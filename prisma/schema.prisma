@@ -265,3 +265,12 @@ model BankAccount {
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
 }
+
+model Notice {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  category  String   @default("General") // "General" | "Important" | "Class Update" | "Exam"
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

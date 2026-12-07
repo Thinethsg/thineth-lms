@@ -18,6 +18,7 @@ import {
   FolderOpen,
   Upload,
   Radio,
+  Megaphone,
 } from "lucide-react";
 import {
   COURIER_CARRIERS,
@@ -33,6 +34,7 @@ type AdminTab =
   | "documents"
   | "exams"
   | "deliveries"
+  | "notices"
   | "content"
   | "topmate";
 
@@ -152,6 +154,14 @@ interface AdminOverview {
     instructions: string | null;
     isActive: boolean;
   }>;
+  notices: Array<{
+    id: string;
+    title: string;
+    message: string;
+    category: string;
+    isPinned: boolean;
+    createdAt: string;
+  }>;
 }
 
 export default function TeacherAdminPage() {
@@ -243,6 +253,13 @@ export default function TeacherAdminPage() {
     subtitle: "",
     body: "",
     highlightsText: "",
+  });
+
+  const [noticeForm, setNoticeForm] = useState({
+    title: "",
+    message: "",
+    category: "General",
+    isPinned: false,
   });
 
   const [topmateForm, setTopmateForm] = useState({
@@ -606,6 +623,28 @@ export default function TeacherAdminPage() {
     await loadOverview();
   }
 
+  async function createNotice(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/notices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(noticeForm),
+    });
+    if (res.ok) {
+      setBanner("Notice published to Student & Public Notice Board!");
+      setNoticeForm({ title: "", message: "", category: "General", isPinned: false });
+      await loadOverview();
+    }
+  }
+
+  async function deleteNotice(id: string) {
+    await fetch(`/api/admin/notices?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    setBanner("Notice deleted.");
+    await loadOverview();
+  }
+
   async function addTopmateNote(e: React.FormEvent) {
     e.preventDefault();
     await fetch("/api/admin/topmate", {
@@ -625,14 +664,15 @@ export default function TeacherAdminPage() {
     { id: "documents", label: "Lesson Documents", icon: FolderOpen },
     { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
+    { id: "notices", label: "Notice Board", icon: Megaphone },
     { id: "content", label: "About & Support", icon: FileEdit },
     { id: "topmate", label: "Private Topmate.io Hub", icon: Sparkles },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 lg:flex">
-      {/* Teacher Sidebar */}
-      <aside className="bg-slate-950 text-white lg:w-68 lg:shrink-0">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50/70 to-indigo-50/50 lg:flex">
+      {/* Bloom Blue Teacher Sidebar */}
+      <aside className="bg-gradient-to-b from-blue-950 via-slate-950 to-indigo-950 text-white lg:w-68 lg:shrink-0">
         <div className="flex items-center gap-2.5 border-b border-slate-800 px-5 py-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
             <LockKeyhole className="h-5 w-5" />
@@ -1560,7 +1600,101 @@ export default function TeacherAdminPage() {
           </div>
         )}
 
-        {/* 6. About Page & Support Tickets */}
+        {/* 6. Notice Board Manager */}
+        {tab === "notices" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={createNotice}
+              className="space-y-4 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h1 className="text-xl font-bold text-slate-900">
+                  Publish Academy Notice
+                </h1>
+                <p className="mt-1 text-xs text-slate-500">
+                  Notices appear in both the Public Navigation Bar (`/notices`) and the Student Dashboard Notice Board (`/dashboard/notices`).
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Notice Title"
+                  value={noticeForm.title}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <select
+                  value={noticeForm.category}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="General">General</option>
+                  <option value="Important">Important</option>
+                  <option value="Class Update">Class Update</option>
+                  <option value="Exam">Exam</option>
+                </select>
+              </div>
+              <textarea
+                rows={4}
+                required
+                placeholder="Write the notice announcement..."
+                value={noticeForm.message}
+                onChange={(e) => setNoticeForm({ ...noticeForm, message: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <label className="flex items-center gap-2 text-xs font-semibold text-blue-700">
+                <input
+                  type="checkbox"
+                  checked={noticeForm.isPinned}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, isPinned: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                />
+                Pin Notice to Top
+              </label>
+              <button className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/25 hover:from-blue-700 hover:to-indigo-700">
+                Publish Notice
+              </button>
+            </form>
+
+            <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Published Notices ({data?.notices?.length || 0})
+              </h2>
+              <div className="space-y-3">
+                {data?.notices?.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 font-bold text-blue-700">
+                          {n.category}
+                        </span>
+                        {n.isPinned && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                            Pinned
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 text-sm font-bold text-slate-900">{n.title}</div>
+                      <p className="mt-1 whitespace-pre-line text-slate-600">{n.message}</p>
+                    </div>
+                    <button
+                      onClick={() => deleteNotice(n.id)}
+                      className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. About Page & Support Tickets */}
         {tab === "content" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <form

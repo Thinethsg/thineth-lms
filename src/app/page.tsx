@@ -55,11 +55,11 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50/70 to-indigo-50/50">
       <PublicNavbar />
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 py-20 text-white">
+      {/* Bloom Blue Hero Section */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 py-20 text-white shadow-lg shadow-blue-900/15">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="max-w-3xl">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-200">
@@ -77,14 +77,14 @@ export default async function HomePage() {
             <div className="mt-8 flex flex-wrap gap-3.5">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-blue-700 shadow-lg shadow-blue-950/20 transition hover:bg-blue-50"
               >
                 Create Student Account
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-800/60 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-blue-300/40 bg-blue-600/30 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-blue-600/50"
               >
                 Sign In with 6-Digit ID
               </Link>
@@ -204,23 +204,26 @@ export default async function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-slate-50 py-10">
+      <footer className="border-t border-blue-100 bg-white/80 py-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row sm:px-6">
           <div className="flex items-center gap-2 font-semibold text-slate-700">
             <GraduationCap className="h-4 w-4 text-blue-600" />
             A.G. Thineth Thathsara Academy
           </div>
           <div className="flex items-center gap-6">
-            <Link href="/about" className="hover:text-slate-900">
+            <Link href="/notices" className="hover:text-blue-700">
+              Notices
+            </Link>
+            <Link href="/about" className="hover:text-blue-700">
               About
             </Link>
-            <Link href="/help" className="hover:text-slate-900">
+            <Link href="/help" className="hover:text-blue-700">
               Help Center
             </Link>
-            <Link href="/login" className="hover:text-slate-900">
+            <Link href="/login" className="hover:text-blue-700">
               Student Login
             </Link>
-            <Link href="/teacher-login" className="hover:text-slate-900">
+            <Link href="/teacher-login" className="hover:text-blue-700">
               Teacher Portal
             </Link>
           </div>

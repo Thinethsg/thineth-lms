@@ -23,6 +23,7 @@ export async function GET() {
     tickets,
     topmateNotes,
     bankAccounts,
+    notices,
   ] = await Promise.all([
     prisma.user.findMany({
       where: { role: "student" },
@@ -90,6 +91,7 @@ export async function GET() {
     prisma.supportTicket.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.topmateNote.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.bankAccount.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.notice.findMany({ orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }] }),
   ]);
 
   return NextResponse.json({
@@ -107,5 +109,6 @@ export async function GET() {
     tickets,
     topmateNotes,
     bankAccounts,
+    notices,
   });
 }

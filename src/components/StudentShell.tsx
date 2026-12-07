@@ -15,12 +15,14 @@ import {
   LogOut,
   GraduationCap,
   BookOpen,
+  Megaphone,
 } from "lucide-react";
 
 const STUDENT_NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/courses", label: "Courses & Bundles", icon: BookOpen },
   { href: "/dashboard/classes", label: "Live & Recorded", icon: Video },
+  { href: "/dashboard/notices", label: "Notice Board", icon: Megaphone },
   { href: "/dashboard/payments", label: "Payments & Slips", icon: CreditCard },
   { href: "/dashboard/exams", label: "Exam Portal", icon: FileText },
   { href: "/dashboard/tracking", label: "Courier & SL Post", icon: PackageCheck },
@@ -49,17 +51,17 @@ export function StudentShell({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
-      {/* Sidebar */}
-      <aside className="border-b border-slate-200 bg-white lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50/70 to-indigo-50/50 lg:flex">
+      {/* Bloom Blue Sidebar */}
+      <aside className="border-b border-blue-100 bg-white/95 shadow-sm shadow-blue-500/5 backdrop-blur-md lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between border-b border-blue-100 px-5 py-4">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/30">
               <GraduationCap className="h-5 w-5" />
             </div>
             <div>
               <div className="text-sm font-bold text-slate-900">Thineth Academy</div>
-              <div className="text-[11px] font-medium text-slate-500">
+              <div className="text-[11px] font-semibold text-blue-600">
                 ID: {studentId || "------"}
               </div>
             </div>
@@ -76,8 +78,8 @@ export function StudentShell({
                 href={item.href}
                 className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   active
-                    ? "bg-blue-50 text-blue-700 font-semibold"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-md shadow-blue-500/25"
+                    : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -98,16 +100,18 @@ export function StudentShell({
 
       {/* Main Content */}
       <div className="flex-1">
-        <header className="hidden border-b border-slate-200 bg-white px-8 py-4 lg:flex lg:items-center lg:justify-between">
+        <header className="hidden border-b border-blue-100 bg-white/80 px-8 py-4 backdrop-blur-md lg:flex lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-500">Student Learning Portal</h2>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue-600">
+              Student Learning Portal
+            </h2>
             <p className="text-base font-bold text-slate-900">
               Welcome back, {studentName || "Student"}
             </p>
           </div>
           <div className="flex items-center gap-3">
             {studentId && (
-              <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold tracking-wider text-blue-700">
+              <span className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-bold tracking-wider text-blue-700">
                 Student ID: {studentId}
               </span>
             )}

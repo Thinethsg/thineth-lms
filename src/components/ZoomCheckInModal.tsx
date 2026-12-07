@@ -142,18 +142,14 @@ export function ZoomCheckInModal({
               </div>
             )}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Student Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={checkInName}
-                onChange={(e) => setCheckInName(e.target.value)}
-                placeholder="Enter your full name"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-              />
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
+              <div className="font-bold">Zoom Display Name Preview:</div>
+              <div className="mt-1 font-mono text-sm font-extrabold text-blue-700">
+                {studentCode || "000000"} - {checkInName || "Your Name"}
+              </div>
+              <p className="mt-1 text-[11px] text-blue-700">
+                Renaming inside the Zoom app is disabled. Your Student ID and Name are required here to set your Zoom display name before joining.
+              </p>
             </div>
 
             <div>
@@ -167,8 +163,22 @@ export function ZoomCheckInModal({
                 pattern="\d{6}"
                 value={studentCode}
                 onChange={(e) => setStudentCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="e.g., 482910"
+                placeholder="Enter 6-digit Student ID"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold tracking-widest focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Student Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={checkInName}
+                onChange={(e) => setCheckInName(e.target.value)}
+                placeholder="Enter your full name"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
               />
             </div>
 

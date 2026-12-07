@@ -11,9 +11,11 @@ import {
   ExternalLink,
   CheckCircle2,
   Clock,
+  Lock,
 } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
+import { getLiveSessionStatus } from "@/lib/liveStatus";
 
 interface DashboardData {
   user: {
@@ -156,45 +158,71 @@ export default function StudentDashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {data.upcomingClasses.map((cls) => (
+                {data.upcomingClasses.map((cls) => {
+                  const status = getLiveSessionStatus(
+                    cls.scheduledAt,
+                    cls.durationMinutes
+                  );
+                  return (
                   <div
                     key={cls.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 sm:flex-row sm:items-center"
                   >
                     <div>
-                      <span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                        {cls.course.title}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                          {cls.course.title}
+                        </span>
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            status.state === "LIVE"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : status.state === "UNLOCKED_SOON"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {status.label}
+                        </span>
+                      </div>
                       <h3 className="mt-1 text-sm font-bold text-slate-900">{cls.title}</h3>
                       <p className="text-xs text-slate-500">
                         {new Date(cls.scheduledAt).toLocaleString()} •{" "}
-                        <span className="font-semibold text-emerald-700">
-                          {formatCountdown(cls.scheduledAt)}
+                        <span className="font-semibold text-blue-700">
+                          {status.helperText}
                         </span>
                       </p>
                     </div>
-                    <button
-                      onClick={() =>
-                        setCheckInClass({
-                          id: cls.id,
-                          title: cls.title,
-                          scheduledAt: cls.scheduledAt,
-                          courseTitle: cls.course.title,
-                          platform: cls.platform,
-                        })
-                      }
-                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
-                        cls.platform === "YOUTUBE"
-                          ? "bg-rose-600 hover:bg-rose-700"
-                          : "bg-blue-600 hover:bg-blue-700"
-                      }`}
-                    >
-                      <Video className="h-4 w-4" />
-                      {cls.platform === "YOUTUBE" ? "Watch YouTube Live" : "Join Zoom"}
-                      <ExternalLink className="h-3 w-3" />
-                    </button>
+                    {status.unlocked ? (
+                      <button
+                        onClick={() =>
+                          setCheckInClass({
+                            id: cls.id,
+                            title: cls.title,
+                            scheduledAt: cls.scheduledAt,
+                            courseTitle: cls.course.title,
+                            platform: cls.platform,
+                          })
+                        }
+                        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
+                          cls.platform === "YOUTUBE"
+                            ? "bg-rose-600 hover:bg-rose-700"
+                            : "bg-blue-600 hover:bg-blue-700"
+                        }`}
+                      >
+                        <Video className="h-4 w-4" />
+                        {cls.platform === "YOUTUBE" ? "Watch YouTube Live" : "Join Zoom"}
+                        <ExternalLink className="h-3 w-3" />
+                      </button>
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-500">
+                        <Lock className="h-3.5 w-3.5" />
+                        {status.state === "ENDED" ? "Ended" : "Locked (15m rule)"}
+                      </span>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
