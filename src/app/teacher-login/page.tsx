@@ -73,7 +73,7 @@ export default function TeacherLoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="teacher@thinethacademy.lk"
+                placeholder="Enter Teacher Admin Email"
                 className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -100,11 +100,6 @@ export default function TeacherLoginPage() {
               {loading ? "Authenticating..." : "Sign In to Teacher Dashboard"}
             </button>
           </form>
-
-          <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400">
-            Demo Teacher: <strong className="text-slate-200">teacher@thinethacademy.lk</strong> /{" "}
-            <strong className="text-slate-200">Teacher@2026</strong>
-          </div>
         </div>
       </main>
     </div>
