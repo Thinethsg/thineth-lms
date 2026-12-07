@@ -254,3 +254,14 @@ model TopmateNote {
   status      String   @default("UPCOMING")
   createdAt   DateTime @default(now())
 }
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  bankName      String
+  accountName   String
+  accountNumber String
+  branch        String
+  instructions  String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}

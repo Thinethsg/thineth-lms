@@ -10,7 +10,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [courses, payments, enrollments] = await Promise.all([
+  const [courses, payments, enrollments, bankAccounts] = await Promise.all([
     prisma.course.findMany({ where: { isActive: true }, orderBy: { createdAt: "asc" } }),
     prisma.payment.findMany({
       where: { userId: session.userId },
@@ -21,9 +21,13 @@ export async function GET() {
       where: { userId: session.userId, status: "ACTIVE" },
       select: { courseId: true, validUntil: true },
     }),
+    prisma.bankAccount.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
-  return NextResponse.json({ courses, payments, enrollments });
+  return NextResponse.json({ courses, payments, enrollments, bankAccounts });
 }
 
 export async function POST(req: NextRequest) {

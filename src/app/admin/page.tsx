@@ -19,7 +19,12 @@ import {
   Upload,
   Radio,
 } from "lucide-react";
-import { COURIER_CARRIERS, DELIVERY_STEPS, TOPMATE_PROFILE_URL } from "@/lib/constants";
+import {
+  COURIER_CARRIERS,
+  DELIVERY_STEPS,
+  SRI_LANKAN_BANKS,
+  TOPMATE_PROFILE_URL,
+} from "@/lib/constants";
 
 type AdminTab =
   | "students"
@@ -138,6 +143,15 @@ interface AdminOverview {
     notes: string | null;
     status: string;
   }>;
+  bankAccounts: Array<{
+    id: string;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+    branch: string;
+    instructions: string | null;
+    isActive: boolean;
+  }>;
 }
 
 export default function TeacherAdminPage() {
@@ -147,6 +161,14 @@ export default function TeacherAdminPage() {
   const [banner, setBanner] = useState<string | null>(null);
 
   // Forms state
+  const [bankForm, setBankForm] = useState({
+    bankName: SRI_LANKAN_BANKS[0] as string,
+    accountName: "A.G. Thineth Thathsara",
+    accountNumber: "",
+    branch: "",
+    instructions: "",
+  });
+
   const [courseForm, setCourseForm] = useState({
     title: "",
     subtitle: "",
@@ -283,6 +305,31 @@ export default function TeacherAdminPage() {
       body: JSON.stringify({ userId, verificationStatus }),
     });
     setBanner(`Student status updated to ${verificationStatus}.`);
+    await loadOverview();
+  }
+
+  async function addBankAccount(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/bank-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bankForm),
+    });
+    const resData = await res.json();
+    if (!res.ok) {
+      setBanner(`Error: ${resData.error || "Could not add bank account."}`);
+      return;
+    }
+    setBanner(`Bank account (${bankForm.bankName}) connected to Student Payment Portal!`);
+    setBankForm((f) => ({ ...f, accountNumber: "", branch: "", instructions: "" }));
+    await loadOverview();
+  }
+
+  async function deleteBankAccount(id: string) {
+    await fetch(`/api/admin/bank-accounts?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    setBanner("Bank account removed.");
     await loadOverview();
   }
 
@@ -727,7 +774,96 @@ export default function TeacherAdminPage() {
 
         {/* 2. Bank Slips & Payments */}
         {tab === "payments" && (
-          <div className="space-y-4">
+          <div className="space-y-6">
+            {/* Teacher / Academy Bank Accounts Manager */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-base font-bold text-slate-900">
+                Connected Teacher / Academy Bank Accounts
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Bank accounts added here are displayed directly to students in the Payment Portal so they know where to deposit or transfer fees.
+              </p>
+
+              <form onSubmit={addBankAccount} className="mt-4 grid gap-3 sm:grid-cols-5">
+                <select
+                  value={bankForm.bankName}
+                  onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {SRI_LANKAN_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  placeholder="Account Holder Name"
+                  value={bankForm.accountName}
+                  onChange={(e) => setBankForm({ ...bankForm, accountName: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Account Number"
+                  value={bankForm.accountNumber}
+                  onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Branch (e.g., Colombo 07)"
+                  value={bankForm.branch}
+                  onChange={(e) => setBankForm({ ...bankForm, branch: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button className="rounded-xl bg-slate-900 py-2 text-sm font-bold text-white hover:bg-blue-600">
+                  + Connect Bank
+                </button>
+                <input
+                  type="text"
+                  placeholder="Optional Payment Instructions (e.g., Mention your 6-digit Student ID as reference)"
+                  value={bankForm.instructions}
+                  onChange={(e) => setBankForm({ ...bankForm, instructions: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-5"
+                />
+              </form>
+
+              {data?.bankAccounts && data.bankAccounts.length > 0 && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {data.bankAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">{acc.bankName}</div>
+                        <div className="mt-0.5 text-slate-700">
+                          A/C No: <strong className="tracking-wide">{acc.accountNumber}</strong>
+                        </div>
+                        <div className="text-slate-600">
+                          {acc.accountName} • {acc.branch} Branch
+                        </div>
+                        {acc.instructions && (
+                          <div className="mt-1 text-[11px] text-slate-500">{acc.instructions}</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteBankAccount(acc.id)}
+                        className="rounded-lg bg-rose-100 px-2.5 py-1 font-bold text-rose-700 hover:bg-rose-200"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <h1 className="text-xl font-bold text-slate-900">
               Sri Lankan Bank Slip &amp; Payment Verification
             </h1>

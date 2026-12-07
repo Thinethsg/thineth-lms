@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard, Landmark, Upload, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { CreditCard, Landmark, Upload, CheckCircle2, Clock, XCircle, Copy } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 import { SRI_LANKAN_BANKS } from "@/lib/constants";
 
@@ -25,9 +25,20 @@ interface PaymentRecord {
   course: { title: string; monthLabel: string };
 }
 
+interface BankAccountItem {
+  id: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
+  instructions: string | null;
+}
+
 export default function PaymentsPortalPage() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tab, setTab] = useState<"slip" | "card">("slip");
 
   const [courseId, setCourseId] = useState("");
@@ -48,6 +59,7 @@ export default function PaymentsPortalPage() {
       const data = await res.json();
       setCourses(data.courses || []);
       setPayments(data.payments || []);
+      setBankAccounts(data.bankAccounts || []);
       if (data.courses?.length > 0 && !courseId) {
         const params = new URLSearchParams(window.location.search);
         const preselectedId = params.get("courseId");
@@ -240,6 +252,50 @@ export default function PaymentsPortalPage() {
               </form>
             ) : tab === "slip" ? (
               <form onSubmit={handleSlipSubmit} className="space-y-4">
+                {bankAccounts.length > 0 && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-800">
+                      Academy / Teacher Bank Accounts for Deposit
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {bankAccounts.map((acc) => (
+                        <div
+                          key={acc.id}
+                          className="rounded-lg border border-blue-200 bg-white p-3 text-xs"
+                        >
+                          <div className="font-bold text-slate-900">{acc.bankName}</div>
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <span className="font-mono font-bold text-blue-700">
+                              {acc.accountNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(acc.accountNumber);
+                                setCopiedId(acc.id);
+                                setBankName(acc.bankName);
+                                setTimeout(() => setCopiedId(null), 2000);
+                              }}
+                              className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-blue-100"
+                            >
+                              <Copy className="h-3 w-3" />
+                              {copiedId === acc.id ? "Copied & Selected" : "Copy"}
+                            </button>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-600">
+                            {acc.accountName} • {acc.branch} Branch
+                          </div>
+                          {acc.instructions && (
+                            <div className="mt-1 text-[11px] text-slate-500">
+                              {acc.instructions}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Select Class / Monthly Cohort
