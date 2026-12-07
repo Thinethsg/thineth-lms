@@ -1188,22 +1188,6 @@ export default function TeacherAdminPage() {
                 onChange={(e) => setLiveForm({ ...liveForm, zoomUrl: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input
-                  type="text"
-                  placeholder="Meeting ID (optional)"
-                  value={liveForm.meetingId}
-                  onChange={(e) => setLiveForm({ ...liveForm, meetingId: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Passcode (optional)"
-                  value={liveForm.passcode}
-                  onChange={(e) => setLiveForm({ ...liveForm, passcode: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
               <button className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20">
                 Publish Zoom Class
               </button>
