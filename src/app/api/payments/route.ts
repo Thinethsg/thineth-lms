@@ -36,9 +36,10 @@ export async function POST(req: NextRequest) {
     const contentType = req.headers.get("content-type") || "";
 
     if (contentType.includes("application/json")) {
-      // Online Card Payment (PayHere / Stripe ready)
+      // Online Card Payment (PayHere / Stripe) OR Free Course Enrollment
       const body = await req.json();
       const courseId = String(body.courseId || "");
+      const isFreeRequest = body.gateway === "FREE";
       const cardGateway = body.gateway === "STRIPE" ? "STRIPE" : "PAYHERE";
 
       const course = await prisma.course.findUnique({ where: { id: courseId } });
@@ -46,18 +47,34 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Selected course not found." }, { status: 404 });
       }
 
-      const ref = `${cardGateway}-${Date.now().toString().slice(-6)}`;
+      if (isFreeRequest && course.feeLkr > 0) {
+        return NextResponse.json(
+          { error: "This course requires payment." },
+          { status: 400 }
+        );
+      }
+
+      const isFree = course.feeLkr === 0 || isFreeRequest;
+      const ref = isFree
+        ? `FREE-${Date.now().toString().slice(-6)}`
+        : `${cardGateway}-${Date.now().toString().slice(-6)}`;
       const payment = await prisma.payment.create({
         data: {
           userId: session.userId,
           courseId: course.id,
-          method: "CARD",
-          bankName: cardGateway === "PAYHERE" ? "PayHere Online Card" : "Stripe Card Checkout",
+          method: isFree ? "FREE" : "CARD",
+          bankName: isFree
+            ? "Free Course Enrollment"
+            : cardGateway === "PAYHERE"
+              ? "PayHere Online Card"
+              : "Stripe Card Checkout",
           paymentDate: new Date().toISOString().slice(0, 10),
           amountLkr: course.feeLkr,
           referenceNumber: ref,
           status: "APPROVED",
-          adminNote: `Instant online card payment verified via ${cardGateway}.`,
+          adminNote: isFree
+            ? "Free course enrolled with instant access."
+            : `Instant online card payment verified via ${cardGateway}.`,
         },
       });
 
@@ -78,7 +95,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         payment,
-        message: `Card payment successful (${ref})! ${course.title} is now unlocked.`,
+        message: isFree
+          ? `Enrolled for FREE! ${course.title} is now unlocked.`
+          : `Card payment successful (${ref})! ${course.title} is now unlocked.`,
       });
     }
 

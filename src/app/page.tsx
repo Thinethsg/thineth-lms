@@ -158,9 +158,15 @@ export default async function HomePage() {
                   <p className="mt-3 text-sm text-slate-600">{course.description}</p>
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
-                  <span className="text-lg font-bold text-slate-900">
-                    LKR {course.feeLkr.toLocaleString()}
-                  </span>
+                  {course.feeLkr === 0 ? (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-700">
+                      FREE COURSE
+                    </span>
+                  ) : (
+                    <span className="text-lg font-bold text-slate-900">
+                      LKR {course.feeLkr.toLocaleString()}
+                    </span>
+                  )}
                   <Link
                     href="/register"
                     className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"

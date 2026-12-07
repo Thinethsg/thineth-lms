@@ -46,13 +46,17 @@ export async function POST(req: NextRequest) {
   }
 
   if (type === "course") {
+    const parsedFee =
+      body.feeLkr !== undefined && body.feeLkr !== ""
+        ? Math.max(0, Number(body.feeLkr))
+        : 3500;
     const course = await prisma.course.create({
       data: {
         title: String(body.title),
         subtitle: body.subtitle ? String(body.subtitle) : null,
         description: String(body.description || ""),
         monthLabel: String(body.monthLabel || "December 2026"),
-        feeLkr: Number(body.feeLkr || 3500),
+        feeLkr: parsedFee,
       },
     });
     return NextResponse.json({ success: true, course }, { status: 201 });

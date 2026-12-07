@@ -122,6 +122,32 @@ export default function PaymentsPortalPage() {
     }
   }
 
+  async function handleFreeEnroll(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId, gateway: "FREE" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Free enrollment failed.");
+      } else {
+        setMessage(data.message);
+        await loadData();
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const selectedCourse = courses.find((c) => c.id === courseId);
+  const isFreeCourse = selectedCourse?.feeLkr === 0;
+
   return (
     <StudentShell>
       <div className="space-y-8">
@@ -175,7 +201,38 @@ export default function PaymentsPortalPage() {
               </div>
             )}
 
-            {tab === "slip" ? (
+            {isFreeCourse ? (
+              <form onSubmit={handleFreeEnroll} className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Select Class / Monthly Cohort
+                  </label>
+                  <select
+                    value={courseId}
+                    onChange={(e) => handleCourseChange(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  >
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title} ({c.monthLabel}) — {c.feeLkr === 0 ? "FREE" : `LKR ${c.feeLkr.toLocaleString()}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+                  <strong>{selectedCourse?.title}</strong> is a <strong>FREE Course</strong>! No payment or bank slip is required — click below for instant access.
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {loading ? "Enrolling..." : "Enroll for FREE (Instant Access)"}
+                </button>
+              </form>
+            ) : tab === "slip" ? (
               <form onSubmit={handleSlipSubmit} className="space-y-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -188,7 +245,7 @@ export default function PaymentsPortalPage() {
                   >
                     {courses.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.title} ({c.monthLabel}) — LKR {c.feeLkr.toLocaleString()}
+                        {c.title} ({c.monthLabel}) — {c.feeLkr === 0 ? "FREE" : `LKR ${c.feeLkr.toLocaleString()}`}
                       </option>
                     ))}
                   </select>
@@ -288,7 +345,7 @@ export default function PaymentsPortalPage() {
                   >
                     {courses.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.title} ({c.monthLabel}) — LKR {c.feeLkr.toLocaleString()}
+                        {c.title} ({c.monthLabel}) — {c.feeLkr === 0 ? "FREE" : `LKR ${c.feeLkr.toLocaleString()}`}
                       </option>
                     ))}
                   </select>

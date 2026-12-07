@@ -149,6 +149,7 @@ export default function TeacherAdminPage() {
     subtitle: "",
     monthLabel: "December 2026",
     feeLkr: "3500",
+    isFree: false,
     description: "",
   });
 
@@ -295,6 +296,11 @@ export default function TeacherAdminPage() {
 
   async function createCourse(e: React.FormEvent) {
     e.preventDefault();
+    const finalFee = courseForm.isFree
+      ? 0
+      : courseForm.feeLkr === ""
+        ? 3500
+        : Math.max(0, Number(courseForm.feeLkr));
     const res = await fetch("/api/admin/classes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -303,17 +309,20 @@ export default function TeacherAdminPage() {
         title: courseForm.title,
         subtitle: courseForm.subtitle,
         monthLabel: courseForm.monthLabel,
-        feeLkr: Number(courseForm.feeLkr || 3500),
+        feeLkr: finalFee,
         description: courseForm.description,
       }),
     });
     const created = await res.json();
-    setBanner(`Subject "${courseForm.title}" added and ready for classes & exams.`);
+    setBanner(
+      `Subject "${courseForm.title}" (${finalFee === 0 ? "FREE" : `LKR ${finalFee}`}) added and ready.`
+    );
     setCourseForm({
       title: "",
       subtitle: "",
       monthLabel: "December 2026",
       feeLkr: "3500",
+      isFree: false,
       description: "",
     });
     await loadOverview();
@@ -785,15 +794,28 @@ export default function TeacherAdminPage() {
                 />
                 <input
                   type="number"
-                  required
+                  min={0}
+                  required={!courseForm.isFree}
+                  disabled={courseForm.isFree}
                   placeholder="Fee (LKR)"
-                  value={courseForm.feeLkr}
+                  value={courseForm.isFree ? "0" : courseForm.feeLkr}
                   onChange={(e) => setCourseForm({ ...courseForm, feeLkr: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500"
                 />
                 <button className="rounded-xl bg-slate-900 py-2 text-sm font-bold text-white hover:bg-blue-600">
                   + Add Subject
                 </button>
+                <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700 sm:col-span-5">
+                  <input
+                    type="checkbox"
+                    checked={courseForm.isFree}
+                    onChange={(e) =>
+                      setCourseForm({ ...courseForm, isFree: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                  />
+                  Free Course (LKR 0 — Students can enroll with instant free access)
+                </label>
               </form>
 
               <div className="mt-4 space-y-2">
@@ -1647,9 +1669,10 @@ function SubjectRow({
       />
       <input
         type="number"
+        min={0}
         value={feeLkr}
         onChange={(e) => setFeeLkr(e.target.value)}
-        placeholder="Fee (LKR)"
+        placeholder="Fee (0 = Free)"
         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
       />
       <button
@@ -1658,7 +1681,7 @@ function SubjectRow({
           onUpdate(course.id, {
             title: title.trim() || course.title,
             monthLabel: monthLabel.trim() || course.monthLabel,
-            feeLkr: Number(feeLkr || course.feeLkr),
+            feeLkr: feeLkr === "" ? course.feeLkr : Math.max(0, Number(feeLkr)),
           })
         }
         className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
