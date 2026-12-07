@@ -106,7 +106,7 @@ export default function StudentLoginPage() {
                 pattern="\d{6}"
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value.replace(/\D/g, ""))}
-                placeholder="e.g., 482910"
+                placeholder="Enter 6-digit Student ID"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-bold tracking-widest text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
@@ -150,11 +150,6 @@ export default function StudentLoginPage() {
             >
               Create Account →
             </Link>
-          </div>
-
-          <div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-            Demo Student: ID <strong className="text-slate-800">482910</strong> / Password{" "}
-            <strong className="text-slate-800">Student@2026</strong>
           </div>
         </div>
 
