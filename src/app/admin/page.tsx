@@ -29,6 +29,7 @@ import {
   SRI_LANKAN_BANKS,
   TOPMATE_PROFILE_URL,
 } from "@/lib/constants";
+import { getLiveSessionStatus } from "@/lib/liveStatus";
 
 type AdminTab =
   | "students"
@@ -83,11 +84,14 @@ interface AdminOverview {
   liveClasses: Array<{
     id: string;
     title: string;
+    topic: string | null;
     platform: string;
     scheduledAt: string;
     durationMinutes: number;
     zoomUrl: string | null;
     youtubeUrl: string | null;
+    meetingId: string | null;
+    passcode: string | null;
     course: { title: string };
     _count: { attendances: number };
   }>;
@@ -1332,12 +1336,19 @@ export default function TeacherAdminPage() {
                 <p className="text-sm text-slate-500">No live meetings scheduled yet.</p>
               ) : (
                 <div className="space-y-3">
-                  {data.liveClasses.map((cls) => (
+                  {data.liveClasses.map((cls) => {
+                    const status = getLiveSessionStatus(
+                      cls.scheduledAt,
+                      cls.durationMinutes
+                    );
+                    const startUrl =
+                      cls.platform === "YOUTUBE" ? cls.youtubeUrl : cls.zoomUrl;
+                    return (
                     <div
                       key={cls.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs"
                     >
-                      <div>
+                      <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-700">
                             {cls.course.title}
@@ -1351,28 +1362,79 @@ export default function TeacherAdminPage() {
                           >
                             {cls.platform || "ZOOM"}
                           </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              status.state === "LIVE"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : status.state === "UNLOCKED_SOON"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-slate-200 text-slate-700"
+                            }`}
+                          >
+                            {status.label}
+                          </span>
                           <span className="text-slate-500">
                             {cls._count.attendances} attended
                           </span>
                         </div>
-                        <div className="mt-1.5 text-sm font-bold text-slate-900">
+                        <div className="text-sm font-bold text-slate-900">
                           {cls.title}
                         </div>
-                        <div className="mt-0.5 text-slate-600">
-                          {new Date(cls.scheduledAt).toLocaleString()} ({cls.durationMinutes} mins)
+                        {cls.topic && (
+                          <div className="text-slate-600">Topic: {cls.topic}</div>
+                        )}
+                        <div className="text-slate-600">
+                          Schedule: <strong>{new Date(cls.scheduledAt).toLocaleString()}</strong> ({cls.durationMinutes} mins)
                         </div>
+                        {(cls.meetingId || cls.passcode) && (
+                          <div className="text-slate-600">
+                            {cls.meetingId && (
+                              <>
+                                Meeting ID: <code className="rounded bg-white px-1.5 py-0.5 font-bold">{cls.meetingId}</code>{" "}
+                              </>
+                            )}
+                            {cls.passcode && (
+                              <>
+                                • Passcode: <code className="rounded bg-white px-1.5 py-0.5 font-bold">{cls.passcode}</code>
+                              </>
+                            )}
+                          </div>
+                        )}
+                        {startUrl && (
+                          <div className="truncate max-w-md text-[11px] text-blue-700">
+                            Link: {startUrl}
+                          </div>
+                        )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => deleteLiveClass(cls.id, cls.title)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-100 px-3 py-2 font-bold text-rose-700 hover:bg-rose-200"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete Meeting
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {startUrl && (
+                          <a
+                            href={startUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-bold text-white shadow-sm ${
+                              cls.platform === "YOUTUBE"
+                                ? "bg-rose-600 hover:bg-rose-700"
+                                : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                            }`}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Start Meeting
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => deleteLiveClass(cls.id, cls.title)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-rose-100 px-3 py-2 font-bold text-rose-700 hover:bg-rose-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Meeting
+                        </button>
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
