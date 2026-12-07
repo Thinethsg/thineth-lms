@@ -30,9 +30,11 @@ interface DashboardData {
     id: string;
     title: string;
     topic: string | null;
+    platform?: string;
     scheduledAt: string;
     durationMinutes: number;
-    zoomUrl: string;
+    zoomUrl: string | null;
+    youtubeUrl?: string | null;
     course: { title: string; monthLabel: string };
   }>;
   attendance: {
@@ -82,6 +84,7 @@ export default function StudentDashboardPage() {
     title: string;
     scheduledAt: string;
     courseTitle: string;
+    platform?: string;
   } | null>(null);
 
   async function refreshDashboard() {
@@ -177,12 +180,17 @@ export default function StudentDashboardPage() {
                           title: cls.title,
                           scheduledAt: cls.scheduledAt,
                           courseTitle: cls.course.title,
+                          platform: cls.platform,
                         })
                       }
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
+                        cls.platform === "YOUTUBE"
+                          ? "bg-rose-600 hover:bg-rose-700"
+                          : "bg-blue-600 hover:bg-blue-700"
+                      }`}
                     >
                       <Video className="h-4 w-4" />
-                      Join Zoom
+                      {cls.platform === "YOUTUBE" ? "Watch YouTube Live" : "Join Zoom"}
                       <ExternalLink className="h-3 w-3" />
                     </button>
                   </div>
@@ -395,7 +403,12 @@ export default function StudentDashboardPage() {
           defaultName={data?.user?.fullName}
           defaultStudentId={data?.user?.studentId}
           onClose={() => setCheckInClass(null)}
-          onJoined={refreshDashboard}
+          onJoined={(res) => {
+            refreshDashboard();
+            if (res?.platform === "YOUTUBE" && res.youtubeUrl) {
+              window.open(res.youtubeUrl, "_blank", "noopener,noreferrer");
+            }
+          }}
         />
       )}
     </StudentShell>

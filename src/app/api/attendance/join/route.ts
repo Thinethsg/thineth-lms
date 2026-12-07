@@ -66,9 +66,14 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
+    platform: liveClass.platform,
     zoomUrl: liveClass.zoomUrl,
+    youtubeUrl: liveClass.youtubeUrl,
     meetingId: liveClass.meetingId,
     passcode: liveClass.passcode,
-    message: "Attendance recorded! Opening Zoom session...",
+    message:
+      liveClass.platform === "YOUTUBE"
+        ? "Attendance recorded! Opening YouTube Live session..."
+        : "Attendance recorded! Opening Zoom session...",
   });
 }

@@ -9,11 +9,16 @@ interface ZoomCheckInModalProps {
     title: string;
     scheduledAt: string;
     courseTitle: string;
+    platform?: string;
   };
   defaultName?: string;
   defaultStudentId?: string | null;
   onClose: () => void;
-  onJoined: () => void;
+  onJoined: (result?: {
+    platform?: string;
+    zoomUrl?: string | null;
+    youtubeUrl?: string | null;
+  }) => void;
 }
 
 export function ZoomCheckInModal({
@@ -56,8 +61,14 @@ export function ZoomCheckInModal({
         return;
       }
 
-      onJoined();
-      if (data.zoomUrl) {
+      onJoined({
+        platform: data.platform,
+        zoomUrl: data.zoomUrl,
+        youtubeUrl: data.youtubeUrl,
+      });
+      if (data.platform === "YOUTUBE" && data.youtubeUrl) {
+        onClose();
+      } else if (data.zoomUrl) {
         setJoinedZoomUrl(data.zoomUrl);
         window.open(data.zoomUrl, "_blank", "noopener,noreferrer");
       }
@@ -77,7 +88,9 @@ export function ZoomCheckInModal({
               {liveClass.courseTitle}
             </span>
             <h2 className="mt-1.5 text-lg font-bold text-slate-900">
-              Zoom Class Check-In Form
+              {liveClass.platform === "YOUTUBE"
+                ? "YouTube Live Check-In Form"
+                : "Zoom Class Check-In Form"}
             </h2>
             <p className="text-xs text-slate-500">{liveClass.title}</p>
           </div>
@@ -188,7 +201,11 @@ export function ZoomCheckInModal({
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
             >
               <Video className="h-4 w-4" />
-              {submitting ? "Submitting & Joining..." : "Submit & Auto-Join Zoom Class"}
+              {submitting
+                ? "Submitting & Joining..."
+                : liveClass.platform === "YOUTUBE"
+                  ? "Submit & Watch YouTube Live"
+                  : "Submit & Auto-Join Zoom Class"}
             </button>
           </form>
         )}

@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Video, PlayCircle, Download, ExternalLink, CheckCircle2, FileText } from "lucide-react";
+import { Video, PlayCircle, Download, ExternalLink, CheckCircle2, FileText, Radio } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
+import { toYouTubeEmbedUrl } from "@/lib/youtube";
 
 interface LiveClassItem {
   id: string;
   title: string;
   topic: string | null;
+  platform: string;
   scheduledAt: string;
   durationMinutes: number;
-  zoomUrl: string;
+  zoomUrl: string | null;
+  youtubeUrl: string | null;
   meetingId: string | null;
   passcode: string | null;
   course: { title: string; monthLabel: string };
@@ -44,7 +47,12 @@ export default function ClassesPortalPage() {
   const [recordings, setRecordings] = useState<RecordedLessonItem[]>([]);
   const [documents, setDocuments] = useState<LessonDocumentItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [activeVideo, setActiveVideo] = useState<RecordedLessonItem | null>(null);
+  const [activeVideo, setActiveVideo] = useState<{
+    title: string;
+    category: string;
+    courseTitle: string;
+    embedUrl: string;
+  } | null>(null);
   const [studentInfo, setStudentInfo] = useState<{
     fullName: string;
     studentId: string | null;
@@ -54,6 +62,7 @@ export default function ClassesPortalPage() {
     title: string;
     scheduledAt: string;
     courseTitle: string;
+    platform?: string;
   } | null>(null);
 
   async function loadClasses() {
@@ -89,13 +98,13 @@ export default function ClassesPortalPage() {
           </p>
         </div>
 
-        {/* Active Video Player Modal/Panel */}
+        {/* Active Video / YouTube Live Player Modal/Panel */}
         {activeVideo && (
           <div className="rounded-2xl border border-blue-200 bg-slate-950 p-5 text-white shadow-lg">
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <span className="text-xs font-semibold text-blue-400">
-                  {activeVideo.course.title} • {activeVideo.category}
+                  {activeVideo.courseTitle} • {activeVideo.category}
                 </span>
                 <h2 className="text-lg font-bold">{activeVideo.title}</h2>
               </div>
@@ -108,14 +117,77 @@ export default function ClassesPortalPage() {
             </div>
             <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
               <iframe
-                src={activeVideo.videoUrl}
+                src={activeVideo.embedUrl}
                 title={activeVideo.title}
                 className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
             </div>
           </div>
         )}
+
+        {/* YouTube Live Sessions Portal */}
+        <section className="rounded-2xl border border-rose-200 bg-white p-6 shadow-sm">
+          <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+            <Radio className="h-5 w-5 text-rose-600" />
+            YouTube Live Sessions
+          </h2>
+          {liveClasses.filter((c) => c.platform === "YOUTUBE" || c.youtubeUrl).length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No YouTube Live sessions scheduled for your enrolled subjects yet.
+            </p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {liveClasses
+                .filter((c) => c.platform === "YOUTUBE" || c.youtubeUrl)
+                .map((cls) => {
+                  const attended = cls.attendances.length > 0;
+                  return (
+                    <div
+                      key={cls.id}
+                      className="flex flex-col justify-between rounded-xl border border-rose-200 bg-rose-50/40 p-4"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-md bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                            {cls.course.title} • YouTube Live
+                          </span>
+                          {attended && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Attended
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-2 text-base font-bold text-slate-900">{cls.title}</h3>
+                        {cls.topic && <p className="mt-1 text-xs text-slate-600">{cls.topic}</p>}
+                        <p className="mt-2 text-xs font-medium text-slate-500">
+                          {new Date(cls.scheduledAt).toLocaleString()} ({cls.durationMinutes} mins)
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() =>
+                          setCheckInClass({
+                            id: cls.id,
+                            title: cls.title,
+                            scheduledAt: cls.scheduledAt,
+                            courseTitle: cls.course.title,
+                            platform: "YOUTUBE",
+                          })
+                        }
+                        className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700"
+                      >
+                        <Radio className="h-4 w-4" />
+                        Fill Check-In &amp; Watch YouTube Live
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </section>
 
         {/* Live Zoom Schedule */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -123,13 +195,15 @@ export default function ClassesPortalPage() {
             <Video className="h-5 w-5 text-blue-600" />
             Zoom Live Class Schedule
           </h2>
-          {liveClasses.length === 0 ? (
+          {liveClasses.filter((c) => c.platform !== "YOUTUBE").length === 0 ? (
             <p className="text-sm text-slate-500">
-              No live classes scheduled for your enrolled courses yet.
+              No Zoom live classes scheduled for your enrolled courses yet.
             </p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {liveClasses.map((cls) => {
+              {liveClasses
+                .filter((c) => c.platform !== "YOUTUBE")
+                .map((cls) => {
                 const attended = cls.attendances.length > 0;
                 return (
                   <div
@@ -229,7 +303,14 @@ export default function ClassesPortalPage() {
 
                   <div className="mt-4 flex items-center gap-2">
                     <button
-                      onClick={() => setActiveVideo(rec)}
+                      onClick={() =>
+                        setActiveVideo({
+                          title: rec.title,
+                          category: rec.category,
+                          courseTitle: rec.course.title,
+                          embedUrl: toYouTubeEmbedUrl(rec.videoUrl),
+                        })
+                      }
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
                     >
                       <PlayCircle className="h-4 w-4" />
@@ -304,7 +385,17 @@ export default function ClassesPortalPage() {
           defaultName={studentInfo.fullName}
           defaultStudentId={studentInfo.studentId}
           onClose={() => setCheckInClass(null)}
-          onJoined={loadClasses}
+          onJoined={(res) => {
+            loadClasses();
+            if (res?.platform === "YOUTUBE" && res.youtubeUrl) {
+              setActiveVideo({
+                title: checkInClass.title,
+                category: "YouTube Live Session",
+                courseTitle: checkInClass.courseTitle,
+                embedUrl: toYouTubeEmbedUrl(res.youtubeUrl),
+              });
+            }
+          }}
         />
       )}
     </StudentShell>

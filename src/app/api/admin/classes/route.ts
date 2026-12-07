@@ -11,15 +11,18 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const type = body.type;
 
-  if (type === "live") {
+  if (type === "live" || type === "youtube_live") {
+    const isYoutube = type === "youtube_live" || body.platform === "YOUTUBE";
     const liveClass = await prisma.liveClass.create({
       data: {
         courseId: String(body.courseId),
         title: String(body.title),
         topic: body.topic ? String(body.topic) : null,
+        platform: isYoutube ? "YOUTUBE" : String(body.platform || "ZOOM"),
         scheduledAt: new Date(String(body.scheduledAt)),
         durationMinutes: Number(body.durationMinutes || 90),
-        zoomUrl: String(body.zoomUrl),
+        zoomUrl: body.zoomUrl ? String(body.zoomUrl) : null,
+        youtubeUrl: body.youtubeUrl ? String(body.youtubeUrl) : null,
         meetingId: body.meetingId ? String(body.meetingId) : null,
         passcode: body.passcode ? String(body.passcode) : null,
       },

@@ -17,6 +17,7 @@ import {
   LockKeyhole,
   FolderOpen,
   Upload,
+  Radio,
 } from "lucide-react";
 import { COURIER_CARRIERS, DELIVERY_STEPS, TOPMATE_PROFILE_URL } from "@/lib/constants";
 
@@ -170,6 +171,15 @@ export default function TeacherAdminPage() {
     passcode: "",
   });
 
+  const [ytLiveForm, setYtLiveForm] = useState({
+    courseId: "",
+    title: "",
+    topic: "",
+    scheduledAt: "",
+    youtubeUrl: "",
+    durationMinutes: "90",
+  });
+
   const [recForm, setRecForm] = useState({
     courseId: "",
     category: "Theory",
@@ -224,6 +234,7 @@ export default function TeacherAdminPage() {
     if (d.courses.length > 0) {
       const firstId = d.courses[0].id;
       setLiveForm((f) => ({ ...f, courseId: f.courseId || firstId }));
+      setYtLiveForm((f) => ({ ...f, courseId: f.courseId || firstId }));
       setRecForm((f) => ({ ...f, courseId: f.courseId || firstId }));
       setExamForm((f) => ({ ...f, courseId: f.courseId || firstId }));
       setDocForm((f) => ({ ...f, courseId: f.courseId || firstId }));
@@ -343,6 +354,27 @@ export default function TeacherAdminPage() {
     });
     setBanner("Zoom live class scheduled.");
     setLiveForm((f) => ({ ...f, title: "", topic: "", zoomUrl: "" }));
+    await loadOverview();
+  }
+
+  async function createYoutubeLive(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/classes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "youtube_live",
+        platform: "YOUTUBE",
+        courseId: ytLiveForm.courseId,
+        title: ytLiveForm.title,
+        topic: ytLiveForm.topic,
+        scheduledAt: ytLiveForm.scheduledAt,
+        youtubeUrl: ytLiveForm.youtubeUrl,
+        durationMinutes: Number(ytLiveForm.durationMinutes || 90),
+      }),
+    });
+    setBanner("YouTube Live session scheduled!");
+    setYtLiveForm((f) => ({ ...f, title: "", topic: "", youtubeUrl: "" }));
     await loadOverview();
   }
 
@@ -508,7 +540,7 @@ export default function TeacherAdminPage() {
   const tabs: Array<{ id: AdminTab; label: string; icon: typeof Users }> = [
     { id: "students", label: "Student Verification", icon: Users },
     { id: "payments", label: "Bank Slips & Payments", icon: Landmark },
-    { id: "classes", label: "Zoom & Recordings", icon: Video },
+    { id: "classes", label: "Zoom, YouTube & Recordings", icon: Video },
     { id: "documents", label: "Lesson Documents", icon: FolderOpen },
     { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
@@ -863,6 +895,55 @@ export default function TeacherAdminPage() {
               />
               <button className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white">
                 Add Recorded Lesson
+              </button>
+            </form>
+
+            <form
+              onSubmit={createYoutubeLive}
+              className="space-y-3 rounded-2xl border border-rose-200 bg-white p-6 shadow-sm lg:col-span-2"
+            >
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Radio className="h-5 w-5 text-rose-600" />
+                Schedule YouTube Live Session
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <select
+                  value={ytLiveForm.courseId}
+                  onChange={(e) => setYtLiveForm({ ...ytLiveForm, courseId: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {data?.courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  placeholder="YouTube Live Session Title"
+                  value={ytLiveForm.title}
+                  onChange={(e) => setYtLiveForm({ ...ytLiveForm, title: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="datetime-local"
+                  required
+                  value={ytLiveForm.scheduledAt}
+                  onChange={(e) => setYtLiveForm({ ...ytLiveForm, scheduledAt: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="url"
+                  required
+                  placeholder="YouTube Live URL (youtube.com/live/... or watch?v=...)"
+                  value={ytLiveForm.youtubeUrl}
+                  onChange={(e) => setYtLiveForm({ ...ytLiveForm, youtubeUrl: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <button className="w-full rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-700">
+                Publish YouTube Live Session
               </button>
             </form>
             </div>

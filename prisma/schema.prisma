@@ -71,9 +71,11 @@ model LiveClass {
   courseId        String
   title           String
   topic           String?
+  platform        String       @default("ZOOM") // "ZOOM" | "YOUTUBE" | "BOTH"
   scheduledAt     DateTime
   durationMinutes Int          @default(90)
-  zoomUrl         String
+  zoomUrl         String?
+  youtubeUrl      String?
   meetingId       String?
   passcode        String?
   createdAt       DateTime     @default(now())
