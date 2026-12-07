@@ -50,13 +50,23 @@ export async function POST(req: NextRequest) {
       body.feeLkr !== undefined && body.feeLkr !== ""
         ? Math.max(0, Number(body.feeLkr))
         : 3500;
+    const bundleItems = Array.isArray(body.bundleItems)
+      ? JSON.stringify(body.bundleItems)
+      : typeof body.bundleItems === "string"
+        ? body.bundleItems
+        : "[]";
     const course = await prisma.course.create({
       data: {
         title: String(body.title),
         subtitle: body.subtitle ? String(body.subtitle) : null,
         description: String(body.description || ""),
+        instructor: body.instructor
+          ? String(body.instructor).trim()
+          : "A.G. Thineth Thathsara",
         monthLabel: String(body.monthLabel || "December 2026"),
         feeLkr: parsedFee,
+        isBundle: Boolean(body.isBundle),
+        bundleItems,
       },
     });
     return NextResponse.json({ success: true, course }, { status: 201 });
@@ -83,8 +93,19 @@ export async function PATCH(req: NextRequest) {
       ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
       ...(body.subtitle !== undefined ? { subtitle: body.subtitle ? String(body.subtitle).trim() : null } : {}),
       ...(body.description !== undefined ? { description: String(body.description) } : {}),
+      ...(body.instructor !== undefined
+        ? { instructor: String(body.instructor).trim() || "A.G. Thineth Thathsara" }
+        : {}),
       ...(body.monthLabel !== undefined ? { monthLabel: String(body.monthLabel).trim() } : {}),
       ...(body.feeLkr !== undefined ? { feeLkr: Number(body.feeLkr) } : {}),
+      ...(body.isBundle !== undefined ? { isBundle: Boolean(body.isBundle) } : {}),
+      ...(body.bundleItems !== undefined
+        ? {
+            bundleItems: Array.isArray(body.bundleItems)
+              ? JSON.stringify(body.bundleItems)
+              : String(body.bundleItems),
+          }
+        : {}),
       ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
     },
   });

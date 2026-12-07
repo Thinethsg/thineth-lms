@@ -142,20 +142,42 @@ export default async function HomePage() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-3">
-            {courses.map((course) => (
+            {courses.map((course) => {
+              let bundleSubjects: string[] = [];
+              try {
+                bundleSubjects = JSON.parse(course.bundleItems || "[]");
+              } catch {
+                bundleSubjects = [];
+              }
+              return (
               <div
                 key={course.id}
                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-6"
               >
                 <div>
-                  <span className="inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                    {course.monthLabel}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                      {course.monthLabel}
+                    </span>
+                    {course.isBundle && (
+                      <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700">
+                        BUNDLE COURSE
+                      </span>
+                    )}
+                  </div>
                   <h3 className="mt-3 text-lg font-bold text-slate-900">{course.title}</h3>
                   {course.subtitle && (
                     <p className="text-xs font-medium text-slate-500">{course.subtitle}</p>
                   )}
+                  <p className="mt-1.5 text-xs font-semibold text-slate-700">
+                    Instructor: {course.instructor || "A.G. Thineth Thathsara"}
+                  </p>
                   <p className="mt-3 text-sm text-slate-600">{course.description}</p>
+                  {course.isBundle && bundleSubjects.length > 0 && (
+                    <p className="mt-2 text-xs font-medium text-indigo-700">
+                      Includes: {bundleSubjects.join(", ")}
+                    </p>
+                  )}
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
                   {course.feeLkr === 0 ? (
@@ -175,7 +197,8 @@ export default async function HomePage() {
                   </Link>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

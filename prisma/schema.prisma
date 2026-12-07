@@ -39,8 +39,11 @@ model Course {
   title           String
   subtitle        String?
   description     String
+  instructor      String           @default("A.G. Thineth Thathsara")
   monthLabel      String           // e.g., "December 2026"
   feeLkr          Int
+  isBundle        Boolean          @default(false)
+  bundleItems     String           @default("[]") // JSON array of included subjects/courses
   isActive        Boolean          @default(true)
   createdAt       DateTime         @default(now())
 

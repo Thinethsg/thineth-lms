@@ -14,10 +14,12 @@ import {
   HelpCircle,
   LogOut,
   GraduationCap,
+  BookOpen,
 } from "lucide-react";
 
 const STUDENT_NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/courses", label: "Courses & Bundles", icon: BookOpen },
   { href: "/dashboard/classes", label: "Live & Recorded", icon: Video },
   { href: "/dashboard/payments", label: "Payments & Slips", icon: CreditCard },
   { href: "/dashboard/exams", label: "Exam Portal", icon: FileText },

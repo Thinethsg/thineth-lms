@@ -50,8 +50,11 @@ interface AdminOverview {
     title: string;
     subtitle: string | null;
     description: string;
+    instructor: string;
     monthLabel: string;
     feeLkr: number;
+    isBundle: boolean;
+    bundleItems: string;
     isActive: boolean;
   }>;
   payments: Array<{
@@ -147,9 +150,12 @@ export default function TeacherAdminPage() {
   const [courseForm, setCourseForm] = useState({
     title: "",
     subtitle: "",
+    instructor: "A.G. Thineth Thathsara",
     monthLabel: "December 2026",
     feeLkr: "3500",
     isFree: false,
+    isBundle: false,
+    bundleItemsText: "",
     description: "",
   });
 
@@ -301,6 +307,12 @@ export default function TeacherAdminPage() {
       : courseForm.feeLkr === ""
         ? 3500
         : Math.max(0, Number(courseForm.feeLkr));
+    const bundleItems = courseForm.isBundle
+      ? courseForm.bundleItemsText
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
     const res = await fetch("/api/admin/classes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -308,21 +320,27 @@ export default function TeacherAdminPage() {
         type: "course",
         title: courseForm.title,
         subtitle: courseForm.subtitle,
+        instructor: courseForm.instructor,
         monthLabel: courseForm.monthLabel,
         feeLkr: finalFee,
+        isBundle: courseForm.isBundle,
+        bundleItems,
         description: courseForm.description,
       }),
     });
     const created = await res.json();
     setBanner(
-      `Subject "${courseForm.title}" (${finalFee === 0 ? "FREE" : `LKR ${finalFee}`}) added and ready.`
+      `${courseForm.isBundle ? "Bundle Course" : "Subject"} "${courseForm.title}" (${finalFee === 0 ? "FREE" : `LKR ${finalFee}`}) added and ready.`
     );
     setCourseForm({
       title: "",
       subtitle: "",
+      instructor: "A.G. Thineth Thathsara",
       monthLabel: "December 2026",
       feeLkr: "3500",
       isFree: false,
+      isBundle: false,
+      bundleItemsText: "",
       description: "",
     });
     await loadOverview();
@@ -335,7 +353,14 @@ export default function TeacherAdminPage() {
 
   async function updateCourse(
     id: string,
-    updates: { title: string; monthLabel: string; feeLkr: number }
+    updates: {
+      title: string;
+      instructor: string;
+      monthLabel: string;
+      feeLkr: number;
+      isBundle: boolean;
+      bundleItems: string[];
+    }
   ) {
     await fetch("/api/admin/classes", {
       method: "PATCH",
@@ -775,14 +800,22 @@ export default function TeacherAdminPage() {
                 </p>
               </div>
 
-              <form onSubmit={createCourse} className="grid gap-3 sm:grid-cols-5">
+              <form onSubmit={createCourse} className="grid gap-3 sm:grid-cols-6">
                 <input
                   type="text"
                   required
-                  placeholder="Enter Subject / Course Name (e.g., Combined Maths)"
+                  placeholder="Subject or Bundle Title (e.g., A/L Science Bundle)"
                   value={courseForm.title}
                   onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Instructor Name"
+                  value={courseForm.instructor}
+                  onChange={(e) => setCourseForm({ ...courseForm, instructor: e.target.value })}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
                 <input
                   type="text"
@@ -803,19 +836,44 @@ export default function TeacherAdminPage() {
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500"
                 />
                 <button className="rounded-xl bg-slate-900 py-2 text-sm font-bold text-white hover:bg-blue-600">
-                  + Add Subject
+                  + Add Course
                 </button>
-                <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700 sm:col-span-5">
+                <div className="flex flex-wrap items-center gap-5 sm:col-span-6">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                    <input
+                      type="checkbox"
+                      checked={courseForm.isFree}
+                      onChange={(e) =>
+                        setCourseForm({ ...courseForm, isFree: e.target.checked })
+                      }
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                    />
+                    Free Course (LKR 0)
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-indigo-700">
+                    <input
+                      type="checkbox"
+                      checked={courseForm.isBundle}
+                      onChange={(e) =>
+                        setCourseForm({ ...courseForm, isBundle: e.target.checked })
+                      }
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                    />
+                    Bundle Course (Combine multiple subjects)
+                  </label>
+                </div>
+                {courseForm.isBundle && (
                   <input
-                    type="checkbox"
-                    checked={courseForm.isFree}
+                    type="text"
+                    required
+                    placeholder="Included Subjects in Bundle (comma-separated, e.g., Combined Maths, Physics, Chemistry)"
+                    value={courseForm.bundleItemsText}
                     onChange={(e) =>
-                      setCourseForm({ ...courseForm, isFree: e.target.checked })
+                      setCourseForm({ ...courseForm, bundleItemsText: e.target.value })
                     }
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                    className="rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2 text-sm sm:col-span-6"
                   />
-                  Free Course (LKR 0 — Students can enroll with instant free access)
-                </label>
+                )}
               </form>
 
               <div className="mt-4 space-y-2">
@@ -1643,58 +1701,113 @@ function SubjectRow({
   course: AdminOverview["courses"][number];
   onUpdate: (
     id: string,
-    updates: { title: string; monthLabel: string; feeLkr: number }
+    updates: {
+      title: string;
+      instructor: string;
+      monthLabel: string;
+      feeLkr: number;
+      isBundle: boolean;
+      bundleItems: string[];
+    }
   ) => Promise<void>;
   onDelete: (id: string, title: string) => Promise<void>;
 }) {
   const [title, setTitle] = useState(course.title);
+  const [instructor, setInstructor] = useState(
+    course.instructor || "A.G. Thineth Thathsara"
+  );
   const [monthLabel, setMonthLabel] = useState(course.monthLabel);
   const [feeLkr, setFeeLkr] = useState(String(course.feeLkr));
+  const [isBundle, setIsBundle] = useState(Boolean(course.isBundle));
+  const [bundleItemsText, setBundleItemsText] = useState(() => {
+    try {
+      return (JSON.parse(course.bundleItems || "[]") as string[]).join(", ");
+    } catch {
+      return "";
+    }
+  });
 
   return (
-    <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-6 sm:items-center">
-      <input
-        type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Subject Name"
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold sm:col-span-2"
-      />
-      <input
-        type="text"
-        value={monthLabel}
-        onChange={(e) => setMonthLabel(e.target.value)}
-        placeholder="Batch / Month"
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-      />
-      <input
-        type="number"
-        min={0}
-        value={feeLkr}
-        onChange={(e) => setFeeLkr(e.target.value)}
-        placeholder="Fee (0 = Free)"
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-      />
-      <button
-        type="button"
-        onClick={() =>
-          onUpdate(course.id, {
-            title: title.trim() || course.title,
-            monthLabel: monthLabel.trim() || course.monthLabel,
-            feeLkr: feeLkr === "" ? course.feeLkr : Math.max(0, Number(feeLkr)),
-          })
-        }
-        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
-      >
-        Save
-      </button>
-      <button
-        type="button"
-        onClick={() => onDelete(course.id, course.title)}
-        className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
-      >
-        Delete
-      </button>
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+      <div className="grid gap-2 sm:grid-cols-7 sm:items-center">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Subject / Bundle Name"
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold sm:col-span-2"
+        />
+        <input
+          type="text"
+          value={instructor}
+          onChange={(e) => setInstructor(e.target.value)}
+          placeholder="Instructor"
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <input
+          type="text"
+          value={monthLabel}
+          onChange={(e) => setMonthLabel(e.target.value)}
+          placeholder="Batch / Month"
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <input
+          type="number"
+          min={0}
+          value={feeLkr}
+          onChange={(e) => setFeeLkr(e.target.value)}
+          placeholder="Fee (0 = Free)"
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <button
+          type="button"
+          onClick={() =>
+            onUpdate(course.id, {
+              title: title.trim() || course.title,
+              instructor: instructor.trim() || "A.G. Thineth Thathsara",
+              monthLabel: monthLabel.trim() || course.monthLabel,
+              feeLkr: feeLkr === "" ? course.feeLkr : Math.max(0, Number(feeLkr)),
+              isBundle,
+              bundleItems: isBundle
+                ? bundleItemsText
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : [],
+            })
+          }
+          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => onDelete(course.id, course.title)}
+          className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
+        >
+          Delete
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-1.5 font-semibold text-indigo-700">
+          <input
+            type="checkbox"
+            checked={isBundle}
+            onChange={(e) => setIsBundle(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+          />
+          Bundle Course
+        </label>
+        {isBundle && (
+          <input
+            type="text"
+            value={bundleItemsText}
+            onChange={(e) => setBundleItemsText(e.target.value)}
+            placeholder="Included subjects (comma-separated)"
+            className="flex-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1"
+          />
+        )}
+      </div>
     </div>
   );
 }

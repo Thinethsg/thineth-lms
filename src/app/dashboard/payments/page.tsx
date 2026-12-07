@@ -49,8 +49,14 @@ export default function PaymentsPortalPage() {
       setCourses(data.courses || []);
       setPayments(data.payments || []);
       if (data.courses?.length > 0 && !courseId) {
-        setCourseId(data.courses[0].id);
-        setAmountLkr(String(data.courses[0].feeLkr));
+        const params = new URLSearchParams(window.location.search);
+        const preselectedId = params.get("courseId");
+        const matched = preselectedId
+          ? data.courses.find((c: CourseOption) => c.id === preselectedId)
+          : null;
+        const target = matched || data.courses[0];
+        setCourseId(target.id);
+        setAmountLkr(String(target.feeLkr));
       }
     }
   }
