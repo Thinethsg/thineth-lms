@@ -1,0 +1,12 @@
+A.G. Thineth Thathsara Academy — Lesson Summary & Study Notes
+=============================================================
+
+1. Key Concepts Covered
+   - Relational Database Normalization (1NF, 2NF, 3NF)
+   - Role-Based Access Control (RBAC) & Signed HTTP-only JWT Sessions
+   - Full-Stack Next.js App Router Architecture
+
+2. Practice Checklist
+   - Review the live Zoom recording.
+   - Complete the timed assessment in the Exam Portal before the deadline.
+   - Ask the 24/7 AI Tutor if any concept needs clarification.

@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { readFile } from "fs/promises";
+import path from "path";
+import { getSession } from "@/lib/auth";
+
+const MIME_MAP: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+};
+
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ path: string[] }> }
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { path: segments } = await context.params;
+  if (!segments || segments.length < 2) {
+    return NextResponse.json({ error: "Invalid path" }, { status: 400 });
+  }
+
+  const safeSegments = segments.map((s) => path.basename(s));
+  const fullPath = path.join(process.cwd(), "uploads", ...safeSegments);
+
+  try {
+    const data = await readFile(fullPath);
+    const ext = path.extname(fullPath).toLowerCase();
+    const contentType = MIME_MAP[ext] || "application/octet-stream";
+
+    return new NextResponse(data, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "private, max-age=3600",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "File not found" }, { status: 404 });
+  }
+}

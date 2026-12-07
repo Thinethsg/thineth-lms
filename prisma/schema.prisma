@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String           @id @default(cuid())
+  studentId          String?          @unique // 6-digit numeric ID for students
+  role               String           @default("student") // "student" | "teacher"
+  fullName           String
+  email              String           @unique
+  passwordHash       String
+  phone              String
+  nicNumber          String
+  address            String
+  profilePhotoUrl    String?
+  nicFrontUrl        String?
+  nicBackUrl         String?
+  verificationStatus String           @default("PENDING") // "PENDING" | "VERIFIED" | "REJECTED"
+  otpVerified        Boolean          @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  enrollments        Enrollment[]
+  attendances        Attendance[]
+  payments           Payment[]
+  submissions        ExamSubmission[]
+  deliveries         Delivery[]
+  supportTickets     SupportTicket[]
+  emailLogs          EmailLog[]
+}
+
+model Course {
+  id              String           @id @default(cuid())
+  title           String
+  subtitle        String?
+  description     String
+  monthLabel      String           // e.g., "December 2026"
+  feeLkr          Int
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+
+  enrollments     Enrollment[]
+  liveClasses     LiveClass[]
+  recordedLessons RecordedLesson[]
+  payments        Payment[]
+  exams           Exam[]
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  courseId   String
+  status     String   @default("ACTIVE") // "ACTIVE" | "EXPIRED"
+  validUntil DateTime
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model LiveClass {
+  id              String       @id @default(cuid())
+  courseId        String
+  title           String
+  topic           String?
+  scheduledAt     DateTime
+  durationMinutes Int          @default(90)
+  zoomUrl         String
+  meetingId       String?
+  passcode        String?
+  createdAt       DateTime     @default(now())
+
+  course          Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  attendances     Attendance[]
+}
+
+model Attendance {
+  id          String    @id @default(cuid())
+  userId      String
+  liveClassId String
+  joinedAt    DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  liveClass   LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, liveClassId])
+}
+
+model RecordedLesson {
+  id          String   @id @default(cuid())
+  courseId    String
+  category    String   // e.g., "Theory", "Revision", "Paper Class", "Design Workshop"
+  title       String
+  description String?
+  videoUrl    String
+  notesUrl    String?
+  duration    String   @default("45 mins")
+  createdAt   DateTime @default(now())
+
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  userId          String
+  courseId        String
+  method          String   // "CARD" | "BANK_SLIP"
+  bankName        String?  // Sri Lankan bank name for BANK_SLIP
+  paymentDate     String?
+  amountLkr       Int
+  referenceNumber String
+  slipImageUrl    String?
+  status          String   @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  adminNote       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model Exam {
+  id                  String           @id @default(cuid())
+  courseId            String
+  title               String
+  description         String?
+  startsAt            DateTime
+  endsAt              DateTime
+  durationMinutes     Int              @default(60)
+  totalMarks          Int              @default(100)
+  allowDocumentUpload Boolean          @default(true)
+  questionsJson       String           @default("[]") // JSON array of MCQ/structured questions
+  createdAt           DateTime         @default(now())
+
+  course              Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions         ExamSubmission[]
+}
+
+model ExamSubmission {
+  id              String   @id @default(cuid())
+  examId          String
+  userId          String
+  answersJson     String   @default("{}")
+  documentUrl     String?
+  score           Int?
+  rank            Int?
+  grade           String?
+  remarks         String?
+  feedbackFileUrl String?
+  status          String   @default("SUBMITTED") // "SUBMITTED" | "GRADED"
+  submittedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  exam            Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, userId])
+}
+
+model Delivery {
+  id             String   @id @default(cuid())
+  userId         String
+  itemTitle      String   // e.g., "December Study Pack & Printed Tutes"
+  carrier        String   // "SL_POST" | "PROMPT_XPRESS" | "DOMEX" | "CERTIS_LANKA" | "GRASSHOPPERS" | "PRONTO"
+  trackingNumber String
+  trackingUrl    String?
+  status         String   @default("PACKED") // "PACKED" | "HANDED_TO_CARRIER" | "IN_TRANSIT" | "DELIVERED"
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SiteContent {
+  key       String   @id // e.g., "about_page"
+  title     String
+  subtitle  String?
+  body      String   // Rich markdown / structured text
+  highlights String  @default("[]") // JSON array of key highlights
+  updatedAt DateTime @updatedAt
+}
+
+model FaqItem {
+  id        String   @id @default(cuid())
+  category  String
+  question  String
+  answer    String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    String   @default("OPEN") // "OPEN" | "REPLIED" | "CLOSED"
+  reply     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  toEmail   String
+  subject   String
+  body      String
+  sentAt    DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model TopmateNote {
+  id          String   @id @default(cuid())
+  sessionName String
+  menteeName  String?
+  scheduledAt String?
+  notes       String?
+  status      String   @default("UPCOMING")
+  createdAt   DateTime @default(now())
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A.G. Thineth Thathsara — Academy &amp; LMS Portal</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 48px 24px;
+      text-align: center;
+    }
+    header .badge {
+      display: inline-block;
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #bfdbfe;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    header h1 { font-size: 2.25rem; font-weight: 800; margin-bottom: 12px; }
+    header p { max-width: 660px; margin: 0 auto 24px; color: #cbd5e1; font-size: 1rem; }
+    .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-block;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-outline:hover { background: rgba(255,255,255,0.2); }
+    main { max-width: 1080px; margin: 40px auto; padding: 0 20px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 8px; color: var(--text); }
+    .card p { font-size: 0.9rem; color: var(--muted); margin-bottom: 14px; }
+    .card a { font-size: 0.85rem; font-weight: 600; color: var(--primary); text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      padding: 28px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 48px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="badge">Official HTML Quick Portal — A.G. Thineth Thathsara Academy</div>
+    <h1>A.G. Thineth Thathsara LMS</h1>
+    <p>
+      Access Student Registration with 6-Digit Student IDs, Live Zoom Classes,
+      Sri Lankan Bank Slip &amp; Card Payments, Timed Exams, SL Post Tracking, and 24/7 AI Tutor.
+    </p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/register">Create Student Account</a>
+      <a class="btn btn-outline" href="/login">Student Sign In (6-Digit ID)</a>
+      <a class="btn btn-outline" href="/">Open Full LMS Home</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h2>Student Registration &amp; Verification</h2>
+        <p>Upload your clear photo and NIC Front/Back to receive your unique 6-digit Student ID via email.</p>
+        <a href="/register">Go to Registration →</a>
+      </div>
+      <div class="card">
+        <h2>Student Dashboard &amp; Classes</h2>
+        <p>Join live Zoom sessions with auto-attendance and watch categorized recorded lessons.</p>
+        <a href="/dashboard">Open Student Dashboard →</a>
+      </div>
+      <div class="card">
+        <h2>Card &amp; Sri Lankan Bank Slips</h2>
+        <p>Pay via PayHere/Stripe or upload slips from BOC, People's, Commercial, HNB, Sampath &amp; more.</p>
+        <a href="/dashboard/payments">Open Payment Portal →</a>
+      </div>
+      <div class="card">
+        <h2>Timed Exams &amp; Answer Upload</h2>
+        <p>Take timed MCQ &amp; structured exams, upload answer scripts, and check your grades &amp; rank.</p>
+        <a href="/dashboard/exams">Open Exam Portal →</a>
+      </div>
+      <div class="card">
+        <h2>SL Post &amp; Courier Tracking</h2>
+        <p>Track study packs and printed tutes via SL Post Speed Post, Prompt Xpress, Domex &amp; more.</p>
+        <a href="/dashboard/tracking">Track Study Packs →</a>
+      </div>
+      <div class="card">
+        <h2>About &amp; Help Center</h2>
+        <p>Read about A.G. Thineth Thathsara Academy, search FAQs, or submit a support ticket.</p>
+        <a href="/about">About Academy →</a> &nbsp;|&nbsp; <a href="/help">Help Center →</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    A.G. Thineth Thathsara Academy &amp; LMS Platform • Built with Next.js &amp; HTML5
+  </footer>
+</body>
+</html>

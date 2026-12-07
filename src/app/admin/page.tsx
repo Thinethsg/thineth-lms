@@ -1,0 +1,1081 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Users,
+  Landmark,
+  Video,
+  FileCheck2,
+  PackageCheck,
+  FileEdit,
+  Sparkles,
+  ExternalLink,
+  LogOut,
+  CheckCircle2,
+  XCircle,
+  LockKeyhole,
+} from "lucide-react";
+import { COURIER_CARRIERS, DELIVERY_STEPS, TOPMATE_PROFILE_URL } from "@/lib/constants";
+
+type AdminTab =
+  | "students"
+  | "payments"
+  | "classes"
+  | "exams"
+  | "deliveries"
+  | "content"
+  | "topmate";
+
+interface AdminOverview {
+  students: Array<{
+    id: string;
+    studentId: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    nicNumber: string;
+    address: string;
+    profilePhotoUrl: string | null;
+    nicFrontUrl: string | null;
+    nicBackUrl: string | null;
+    verificationStatus: string;
+  }>;
+  courses: Array<{ id: string; title: string; monthLabel: string; feeLkr: number }>;
+  payments: Array<{
+    id: string;
+    method: string;
+    bankName: string | null;
+    paymentDate: string | null;
+    amountLkr: number;
+    referenceNumber: string;
+    slipImageUrl: string | null;
+    status: string;
+    user: { fullName: string; studentId: string | null; email: string };
+    course: { title: string; monthLabel: string };
+  }>;
+  liveClasses: Array<{
+    id: string;
+    title: string;
+    scheduledAt: string;
+    zoomUrl: string;
+    course: { title: string };
+    _count: { attendances: number };
+  }>;
+  recordedLessons: Array<{
+    id: string;
+    category: string;
+    title: string;
+    duration: string;
+    course: { title: string };
+  }>;
+  exams: Array<{ id: string; title: string; totalMarks: number; course: { title: string } }>;
+  submissions: Array<{
+    id: string;
+    score: number | null;
+    rank: number | null;
+    grade: string | null;
+    remarks: string | null;
+    documentUrl: string | null;
+    status: string;
+    user: { fullName: string; studentId: string | null };
+    exam: { title: string; totalMarks: number };
+  }>;
+  deliveries: Array<{
+    id: string;
+    itemTitle: string;
+    carrier: string;
+    trackingNumber: string;
+    status: string;
+    user: { fullName: string; studentId: string | null; address: string };
+  }>;
+  about: { title: string; subtitle: string | null; body: string; highlights: string } | null;
+  tickets: Array<{
+    id: string;
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+    status: string;
+    reply: string | null;
+  }>;
+  topmateNotes: Array<{
+    id: string;
+    sessionName: string;
+    menteeName: string | null;
+    scheduledAt: string | null;
+    notes: string | null;
+    status: string;
+  }>;
+}
+
+export default function TeacherAdminPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<AdminTab>("students");
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  // Forms state
+  const [liveForm, setLiveForm] = useState({
+    courseId: "",
+    title: "",
+    topic: "",
+    scheduledAt: "",
+    zoomUrl: "",
+    meetingId: "",
+    passcode: "",
+  });
+
+  const [recForm, setRecForm] = useState({
+    courseId: "",
+    category: "Theory",
+    title: "",
+    videoUrl: "",
+    duration: "45 mins",
+  });
+
+  const [examForm, setExamForm] = useState({
+    courseId: "",
+    title: "",
+    description: "",
+    startsAt: "",
+    endsAt: "",
+    durationMinutes: 60,
+    totalMarks: 100,
+  });
+
+  const [deliveryForm, setDeliveryForm] = useState({
+    userId: "",
+    itemTitle: "",
+    carrier: "SL_POST",
+    trackingNumber: "",
+    status: "PACKED",
+    notes: "",
+  });
+
+  const [aboutForm, setAboutForm] = useState({
+    title: "",
+    subtitle: "",
+    body: "",
+    highlightsText: "",
+  });
+
+  const [topmateForm, setTopmateForm] = useState({
+    sessionName: "Breaking into Design — 30-min Video",
+    menteeName: "",
+    scheduledAt: "",
+    notes: "",
+  });
+
+  async function loadOverview() {
+    const res = await fetch("/api/admin/overview");
+    if (res.status === 401 || res.status === 403) {
+      router.push("/teacher-login");
+      return;
+    }
+    const d: AdminOverview = await res.json();
+    setData(d);
+    if (d.courses.length > 0) {
+      const firstId = d.courses[0].id;
+      setLiveForm((f) => ({ ...f, courseId: f.courseId || firstId }));
+      setRecForm((f) => ({ ...f, courseId: f.courseId || firstId }));
+      setExamForm((f) => ({ ...f, courseId: f.courseId || firstId }));
+    }
+    if (d.students.length > 0) {
+      setDeliveryForm((f) => ({ ...f, userId: f.userId || d.students[0].id }));
+    }
+    if (d.about) {
+      let hl = "";
+      try {
+        hl = (JSON.parse(d.about.highlights || "[]") as string[]).join("\n");
+      } catch {
+        hl = "";
+      }
+      setAboutForm({
+        title: d.about.title,
+        subtitle: d.about.subtitle || "",
+        body: d.about.body,
+        highlightsText: hl,
+      });
+    }
+  }
+
+  useEffect(() => {
+    loadOverview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/teacher-login");
+    router.refresh();
+  }
+
+  async function verifyStudent(userId: string, verificationStatus: "VERIFIED" | "REJECTED") {
+    await fetch("/api/admin/students", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, verificationStatus }),
+    });
+    setBanner(`Student status updated to ${verificationStatus}.`);
+    await loadOverview();
+  }
+
+  async function handlePaymentDecision(paymentId: string, status: "APPROVED" | "REJECTED") {
+    await fetch("/api/admin/payments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        paymentId,
+        status,
+        adminNote: status === "APPROVED" ? "Verified by Teacher Admin" : "Slip rejected",
+      }),
+    });
+    setBanner(`Payment ${status}. Student course access updated.`);
+    await loadOverview();
+  }
+
+  async function createLiveClass(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/classes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "live", ...liveForm }),
+    });
+    setBanner("Zoom live class scheduled.");
+    setLiveForm((f) => ({ ...f, title: "", topic: "", zoomUrl: "" }));
+    await loadOverview();
+  }
+
+  async function createRecording(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/classes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "recording", ...recForm }),
+    });
+    setBanner("Recorded lesson published.");
+    setRecForm((f) => ({ ...f, title: "", videoUrl: "" }));
+    await loadOverview();
+  }
+
+  async function createExam(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/exams", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(examForm),
+    });
+    setBanner("Timed exam created.");
+    setExamForm((f) => ({ ...f, title: "", description: "" }));
+    await loadOverview();
+  }
+
+  async function gradeSubmission(
+    submissionId: string,
+    score: number,
+    grade: string,
+    remarks: string,
+    rank: string
+  ) {
+    await fetch("/api/admin/exams", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submissionId, score, grade, remarks, rank }),
+    });
+    setBanner("Submission graded and published to student report.");
+    await loadOverview();
+  }
+
+  async function createDelivery(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(deliveryForm),
+    });
+    setBanner("Courier / SL Post tracking added.");
+    setDeliveryForm((f) => ({ ...f, itemTitle: "", trackingNumber: "", notes: "" }));
+    await loadOverview();
+  }
+
+  async function updateDeliveryStatus(deliveryId: string, status: string) {
+    await fetch("/api/admin/deliveries", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliveryId, status }),
+    });
+    setBanner(`Delivery status updated to ${status}.`);
+    await loadOverview();
+  }
+
+  async function saveAboutPage(e: React.FormEvent) {
+    e.preventDefault();
+    const highlights = aboutForm.highlightsText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    await fetch("/api/admin/content", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_about",
+        title: aboutForm.title,
+        subtitle: aboutForm.subtitle,
+        body: aboutForm.body,
+        highlights,
+      }),
+    });
+    setBanner("Public About page updated!");
+    await loadOverview();
+  }
+
+  async function replyTicket(ticketId: string, reply: string) {
+    await fetch("/api/admin/content", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "reply_ticket", ticketId, reply }),
+    });
+    setBanner("Support ticket reply saved.");
+    await loadOverview();
+  }
+
+  async function addTopmateNote(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/admin/topmate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(topmateForm),
+    });
+    setBanner("Private Topmate mentorship note added.");
+    setTopmateForm((f) => ({ ...f, menteeName: "", scheduledAt: "", notes: "" }));
+    await loadOverview();
+  }
+
+  const tabs: Array<{ id: AdminTab; label: string; icon: typeof Users }> = [
+    { id: "students", label: "Student Verification", icon: Users },
+    { id: "payments", label: "Bank Slips & Payments", icon: Landmark },
+    { id: "classes", label: "Zoom & Recordings", icon: Video },
+    { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
+    { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
+    { id: "content", label: "About & Support", icon: FileEdit },
+    { id: "topmate", label: "Private Topmate.io Hub", icon: Sparkles },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-100 lg:flex">
+      {/* Teacher Sidebar */}
+      <aside className="bg-slate-950 text-white lg:w-68 lg:shrink-0">
+        <div className="flex items-center gap-2.5 border-b border-slate-800 px-5 py-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
+            <LockKeyhole className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-sm font-bold">Teacher Admin</div>
+            <div className="text-[11px] text-slate-400">A.G. Thineth Thathsara</div>
+          </div>
+        </div>
+
+        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                  active
+                    ? t.id === "topmate"
+                      ? "bg-amber-500 text-slate-950"
+                      : "bg-blue-600 text-white"
+                    : "text-slate-300 hover:bg-slate-900 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {t.label}
+              </button>
+            );
+          })}
+
+          <button
+            onClick={handleLogout}
+            className="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-rose-400 hover:bg-slate-900 lg:mt-6"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </button>
+        </nav>
+      </aside>
+
+      {/* Main Workspace */}
+      <main className="flex-1 p-5 sm:p-8">
+        {banner && (
+          <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+            <span>{banner}</span>
+            <button onClick={() => setBanner(null)} className="underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* 1. Student Verification */}
+        {tab === "students" && (
+          <div className="space-y-4">
+            <h1 className="text-xl font-bold text-slate-900">
+              Student Registration &amp; NIC Verification
+            </h1>
+            <div className="grid gap-4">
+              {data?.students.map((st) => (
+                <div
+                  key={st.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      {st.profilePhotoUrl ? (
+                        <img
+                          src={st.profilePhotoUrl}
+                          alt={st.fullName}
+                          className="h-16 w-16 rounded-xl border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-500">
+                          No Photo
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-base font-bold text-slate-900">{st.fullName}</h2>
+                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
+                            ID: {st.studentId}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                            {st.verificationStatus}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {st.email} • {st.phone} • NIC: <strong>{st.nicNumber}</strong>
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">Address: {st.address}</p>
+
+                        <div className="mt-2 flex gap-3 text-xs">
+                          {st.nicFrontUrl && (
+                            <a
+                              href={st.nicFrontUrl}
+                              target="_blank"
+                              className="font-semibold text-blue-600 underline"
+                            >
+                              Inspect NIC Front
+                            </a>
+                          )}
+                          {st.nicBackUrl && (
+                            <a
+                              href={st.nicBackUrl}
+                              target="_blank"
+                              className="font-semibold text-blue-600 underline"
+                            >
+                              Inspect NIC Back
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => verifyStudent(st.id, "VERIFIED")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => verifyStudent(st.id, "REJECTED")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 2. Bank Slips & Payments */}
+        {tab === "payments" && (
+          <div className="space-y-4">
+            <h1 className="text-xl font-bold text-slate-900">
+              Sri Lankan Bank Slip &amp; Payment Verification
+            </h1>
+            <div className="space-y-3">
+              {data?.payments.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        {p.user.fullName} (ID: {p.user.studentId})
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                        {p.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Course: <strong>{p.course.title}</strong> • {p.bankName || p.method} • LKR{" "}
+                      {p.amountLkr.toLocaleString()}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Date: {p.paymentDate} • Ref: <code>{p.referenceNumber}</code>
+                    </p>
+                    {p.slipImageUrl && (
+                      <a
+                        href={p.slipImageUrl}
+                        target="_blank"
+                        className="mt-1 inline-block text-xs font-semibold text-blue-600 underline"
+                      >
+                        Inspect Uploaded Bank Slip
+                      </a>
+                    )}
+                  </div>
+
+                  {p.status === "PENDING" && (
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handlePaymentDecision(p.id, "APPROVED")}
+                        className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        Approve &amp; Unlock Class
+                      </button>
+                      <button
+                        onClick={() => handlePaymentDecision(p.id, "REJECTED")}
+                        className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 3. Zoom Classes & Recorded Lessons */}
+        {tab === "classes" && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form
+              onSubmit={createLiveClass}
+              className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <h2 className="text-base font-bold text-slate-900">Schedule Zoom Live Class</h2>
+              <select
+                value={liveForm.courseId}
+                onChange={(e) => setLiveForm({ ...liveForm, courseId: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {data?.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Class Title"
+                value={liveForm.title}
+                onChange={(e) => setLiveForm({ ...liveForm, title: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="datetime-local"
+                required
+                value={liveForm.scheduledAt}
+                onChange={(e) => setLiveForm({ ...liveForm, scheduledAt: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="url"
+                required
+                placeholder="Zoom Join URL (https://zoom.us/j/...)"
+                value={liveForm.zoomUrl}
+                onChange={(e) => setLiveForm({ ...liveForm, zoomUrl: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">
+                Publish Zoom Class
+              </button>
+            </form>
+
+            <form
+              onSubmit={createRecording}
+              className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <h2 className="text-base font-bold text-slate-900">Upload Recorded Lesson</h2>
+              <select
+                value={recForm.courseId}
+                onChange={(e) => setRecForm({ ...recForm, courseId: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {data?.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Category (e.g., Theory, Paper Class)"
+                value={recForm.category}
+                onChange={(e) => setRecForm({ ...recForm, category: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Lesson Title"
+                value={recForm.title}
+                onChange={(e) => setRecForm({ ...recForm, title: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="url"
+                required
+                placeholder="Embed Video URL"
+                value={recForm.videoUrl}
+                onChange={(e) => setRecForm({ ...recForm, videoUrl: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white">
+                Add Recorded Lesson
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* 4. Exams & Grading */}
+        {tab === "exams" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={createExam}
+              className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2"
+            >
+              <h2 className="text-base font-bold text-slate-900 sm:col-span-2">
+                Create Timed Exam
+              </h2>
+              <select
+                value={examForm.courseId}
+                onChange={(e) => setExamForm({ ...examForm, courseId: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {data?.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Exam Title"
+                value={examForm.title}
+                onChange={(e) => setExamForm({ ...examForm, title: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="datetime-local"
+                required
+                value={examForm.startsAt}
+                onChange={(e) => setExamForm({ ...examForm, startsAt: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="datetime-local"
+                required
+                value={examForm.endsAt}
+                onChange={(e) => setExamForm({ ...examForm, endsAt: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button className="rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white sm:col-span-2">
+                Publish Exam
+              </button>
+            </form>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Grade Student Submissions
+              </h2>
+              <div className="space-y-3">
+                {data?.submissions.map((sub) => (
+                  <SubmissionGrader
+                    key={sub.id}
+                    sub={sub}
+                    onGrade={gradeSubmission}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. Courier & SL Post Deliveries */}
+        {tab === "deliveries" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={createDelivery}
+              className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2"
+            >
+              <h2 className="text-base font-bold text-slate-900 sm:col-span-2">
+                Dispatch Study Pack (SL Post / Courier)
+              </h2>
+              <select
+                value={deliveryForm.userId}
+                onChange={(e) => setDeliveryForm({ ...deliveryForm, userId: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {data?.students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName} ({s.studentId}) — {s.address}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Item Title (e.g., January Study Pack)"
+                value={deliveryForm.itemTitle}
+                onChange={(e) => setDeliveryForm({ ...deliveryForm, itemTitle: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <select
+                value={deliveryForm.carrier}
+                onChange={(e) => setDeliveryForm({ ...deliveryForm, carrier: e.target.value })}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {COURIER_CARRIERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Tracking Number"
+                value={deliveryForm.trackingNumber}
+                onChange={(e) =>
+                  setDeliveryForm({ ...deliveryForm, trackingNumber: e.target.value })
+                }
+                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button className="rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white sm:col-span-2">
+                Create Dispatch Tracking
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {data?.deliveries.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {d.itemTitle} — {d.user.fullName} ({d.user.studentId})
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {d.carrier} • Tracking: <code>{d.trackingNumber}</code> • {d.user.address}
+                    </p>
+                  </div>
+                  <select
+                    value={d.status}
+                    onChange={(e) => updateDeliveryStatus(d.id, e.target.value)}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    {DELIVERY_STEPS.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 6. About Page & Support Tickets */}
+        {tab === "content" && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form
+              onSubmit={saveAboutPage}
+              className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <h2 className="text-base font-bold text-slate-900">Edit Public About Page</h2>
+              <input
+                type="text"
+                required
+                value={aboutForm.title}
+                onChange={(e) => setAboutForm({ ...aboutForm, title: e.target.value })}
+                placeholder="Page Title"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={aboutForm.subtitle}
+                onChange={(e) => setAboutForm({ ...aboutForm, subtitle: e.target.value })}
+                placeholder="Subtitle"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={6}
+                required
+                value={aboutForm.body}
+                onChange={(e) => setAboutForm({ ...aboutForm, body: e.target.value })}
+                placeholder="About page body text..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={3}
+                value={aboutForm.highlightsText}
+                onChange={(e) => setAboutForm({ ...aboutForm, highlightsText: e.target.value })}
+                placeholder="One highlight per line"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">
+                Save About Page Content
+              </button>
+            </form>
+
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-base font-bold text-slate-900">Student Support Tickets</h2>
+              {data?.tickets.length === 0 ? (
+                <p className="text-sm text-slate-500">No support tickets yet.</p>
+              ) : (
+                data?.tickets.map((t) => (
+                  <TicketReplier key={t.id} ticket={t} onReply={replyTicket} />
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 7. Private Topmate.io Hub (Strictly Teacher Only) */}
+        {tab === "topmate" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-amber-300 bg-gradient-to-br from-slate-950 to-slate-900 p-6 text-white shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="inline-block rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
+                    PRIVATE TEACHER-ONLY WORKSPACE
+                  </span>
+                  <h1 className="mt-2 text-2xl font-bold">
+                    Topmate.io External Mentorship Hub
+                  </h1>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Manage external 1-on-1 mentorship bookings (e.g., &ldquo;Breaking into Design&rdquo; 30-min video sessions). Strictly hidden from all LMS students.
+                  </p>
+                </div>
+
+                <a
+                  href={TOPMATE_PROFILE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"
+                >
+                  Open Topmate.io Dashboard
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <form
+                onSubmit={addTopmateNote}
+                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              >
+                <h2 className="text-base font-bold text-slate-900">
+                  Log External 1-on-1 Mentorship Session
+                </h2>
+                <input
+                  type="text"
+                  required
+                  value={topmateForm.sessionName}
+                  onChange={(e) =>
+                    setTopmateForm({ ...topmateForm, sessionName: e.target.value })
+                  }
+                  placeholder="Session Name"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={topmateForm.menteeName}
+                  onChange={(e) =>
+                    setTopmateForm({ ...topmateForm, menteeName: e.target.value })
+                  }
+                  placeholder="Mentee Name"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={topmateForm.scheduledAt}
+                  onChange={(e) =>
+                    setTopmateForm({ ...topmateForm, scheduledAt: e.target.value })
+                  }
+                  placeholder="Date & Time (e.g., Friday 8:00 PM IST)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <textarea
+                  rows={3}
+                  value={topmateForm.notes}
+                  onChange={(e) => setTopmateForm({ ...topmateForm, notes: e.target.value })}
+                  placeholder="Private session prep notes..."
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white hover:bg-amber-600">
+                  Save Private Session Note
+                </button>
+              </form>
+
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-base font-bold text-slate-900">
+                  Upcoming &amp; Past Topmate Sessions
+                </h2>
+                {data?.topmateNotes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs"
+                  >
+                    <div className="font-bold text-slate-900">{n.sessionName}</div>
+                    <p className="mt-1 text-slate-600">
+                      {n.menteeName} • {n.scheduledAt}
+                    </p>
+                    {n.notes && <p className="mt-1 text-slate-500">{n.notes}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function SubmissionGrader({
+  sub,
+  onGrade,
+}: {
+  sub: AdminOverview["submissions"][number];
+  onGrade: (
+    id: string,
+    score: number,
+    grade: string,
+    remarks: string,
+    rank: string
+  ) => Promise<void>;
+}) {
+  const [score, setScore] = useState(String(sub.score ?? ""));
+  const [grade, setGrade] = useState(sub.grade ?? "A");
+  const [rank, setRank] = useState(String(sub.rank ?? ""));
+  const [remarks, setRemarks] = useState(sub.remarks ?? "");
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="font-bold text-slate-900">
+            {sub.user.fullName} ({sub.user.studentId})
+          </span>{" "}
+          — {sub.exam.title}
+        </div>
+        {sub.documentUrl && (
+          <a
+            href={sub.documentUrl}
+            target="_blank"
+            className="font-semibold text-blue-600 underline"
+          >
+            View Uploaded Answer Script
+          </a>
+        )}
+      </div>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-5">
+        <input
+          type="number"
+          placeholder="Marks"
+          value={score}
+          onChange={(e) => setScore(e.target.value)}
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <input
+          type="text"
+          placeholder="Grade (e.g., A+)"
+          value={grade}
+          onChange={(e) => setGrade(e.target.value)}
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <input
+          type="number"
+          placeholder="Rank"
+          value={rank}
+          onChange={(e) => setRank(e.target.value)}
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <input
+          type="text"
+          placeholder="Teacher Remarks"
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 sm:col-span-2"
+        />
+      </div>
+      <button
+        onClick={() => onGrade(sub.id, Number(score || 0), grade, remarks, rank)}
+        className="mt-2 rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
+      >
+        Save Grade
+      </button>
+    </div>
+  );
+}
+
+function TicketReplier({
+  ticket,
+  onReply,
+}: {
+  ticket: AdminOverview["tickets"][number];
+  onReply: (id: string, reply: string) => Promise<void>;
+}) {
+  const [reply, setReply] = useState(ticket.reply || "");
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+      <div className="font-bold text-slate-900">
+        {ticket.subject} — {ticket.name} ({ticket.status})
+      </div>
+      <p className="mt-1 text-slate-600">{ticket.message}</p>
+      <div className="mt-2 flex gap-2">
+        <input
+          type="text"
+          value={reply}
+          onChange={(e) => setReply(e.target.value)}
+          placeholder="Write reply..."
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+        />
+        <button
+          onClick={() => onReply(ticket.id, reply)}
+          className="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white"
+        >
+          Reply
+        </button>
+      </div>
+    </div>
+  );
+}
