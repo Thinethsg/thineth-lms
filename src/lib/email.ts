@@ -65,6 +65,7 @@ export async function sendWelcomeStudentEmail(params: {
   to: string;
   fullName: string;
   studentId: string;
+  academyEmail: string;
 }) {
   const subject = `Welcome to A.G. Thineth Thathsara Academy — Your Student ID: ${params.studentId}`;
   const text = [
@@ -74,10 +75,11 @@ export async function sendWelcomeStudentEmail(params: {
     `Your registration is complete and your account is currently in Pending Verification / Active state.`,
     ``,
     `Your Unique 6-Digit Student ID: ${params.studentId}`,
+    `Your Academy Student Email: ${params.academyEmail}`,
     ``,
     `How to Sign In:`,
     `1. Go to the Student Sign-In Portal (/login).`,
-    `2. Enter your 6-Digit Student ID (${params.studentId}) and the password you created.`,
+    `2. Enter your 6-Digit Student ID (${params.studentId}) or Academy Email (${params.academyEmail}) and the password you created.`,
     `3. Once inside, you can enroll in classes, upload bank slips, join Zoom sessions, and track study packs.`,
     ``,
     `Note: Your NIC and profile photo will be reviewed by the Teacher Admin shortly.`,
@@ -91,9 +93,10 @@ export async function sendWelcomeStudentEmail(params: {
       <h2 style="color: #0f172a; margin-bottom: 8px;">Welcome to A.G. Thineth Thathsara Academy</h2>
       <p style="color: #475569;">Hello <strong>${params.fullName}</strong>,</p>
       <p style="color: #475569;">Your student account has been created in <strong>Pending Verification / Active</strong> state.</p>
-      <div style="background: #f1f5f9; border-radius: 10px; padding: 16px; text-align: center; margin: 20px 0;">
+      <div style="background: #eff6ff; border-radius: 10px; padding: 16px; text-align: center; margin: 20px 0;">
         <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #64748b;">Your 6-Digit Student ID</div>
         <div style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #2563eb; margin-top: 6px;">${params.studentId}</div>
+        <div style="font-size: 13px; font-weight: 600; color: #1e40af; margin-top: 8px;">Academy Email: ${params.academyEmail}</div>
       </div>
       <p style="color: #475569; font-size: 14px;">
         <strong>Login Instructions:</strong><br/>

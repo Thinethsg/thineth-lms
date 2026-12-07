@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { HelpCircle, Search, Send, CheckCircle2 } from "lucide-react";
 import { PublicNavbar } from "@/components/Navbar";
+import { HelpChatBot } from "@/components/HelpChatBot";
 
 interface FaqItem {
   id: string;
@@ -168,6 +169,7 @@ export default function HelpCenterPage() {
           </div>
         </div>
       </main>
+      <HelpChatBot />
     </div>
   );
 }

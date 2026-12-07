@@ -33,6 +33,7 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     studentId: string;
+    academyEmail: string;
     email: string;
     message: string;
   } | null>(null);
@@ -86,6 +87,7 @@ export default function RegisterPage() {
       } else {
         setSuccessData({
           studentId: data.studentId,
+          academyEmail: data.academyEmail || `${data.studentId}@thinetheduacademy.lk`,
           email: data.email,
           message: data.message,
         });
@@ -122,6 +124,9 @@ export default function RegisterPage() {
               </p>
               <div className="mt-2 text-3xl font-extrabold tracking-widest text-blue-700">
                 {successData.studentId}
+              </div>
+              <div className="mt-2 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-blue-800">
+                Academy Email: {successData.academyEmail}
               </div>
             </div>
 

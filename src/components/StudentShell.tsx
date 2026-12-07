@@ -17,6 +17,7 @@ import {
   BookOpen,
   Megaphone,
 } from "lucide-react";
+import { HelpChatBot } from "@/components/HelpChatBot";
 
 const STUDENT_NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -120,6 +121,7 @@ export function StudentShell({
 
         <main className="p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
+      <HelpChatBot defaultName={studentName} />
     </div>
   );
 }

@@ -103,12 +103,14 @@ export async function POST(req: NextRequest) {
     ]);
 
     const studentId = await generateUniqueStudentId();
+    const academyEmail = `${studentId}@thinetheduacademy.lk`;
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
       data: {
         role: "student",
         studentId,
+        academyEmail,
         fullName,
         email,
         passwordHash,
@@ -128,14 +130,16 @@ export async function POST(req: NextRequest) {
       to: user.email,
       fullName: user.fullName,
       studentId,
+      academyEmail,
     });
 
     return NextResponse.json(
       {
         success: true,
         message:
-          "Registration successful! Please check your email for your unique 6-digit Student ID and login instructions.",
+          "Registration successful! Please check your email for your unique 6-digit Student ID, Academy Email, and login instructions.",
         studentId,
+        academyEmail,
         email: user.email,
         verificationStatus: user.verificationStatus,
         emailMode: emailResult.mode,

@@ -13,6 +13,7 @@ export async function GET() {
     select: {
       id: true,
       studentId: true,
+      academyEmail: true,
       fullName: true,
       email: true,
       phone: true,
@@ -55,6 +56,7 @@ export async function PATCH(req: NextRequest) {
     select: {
       id: true,
       studentId: true,
+      academyEmail: true,
       fullName: true,
       email: true,
       phone: true,
