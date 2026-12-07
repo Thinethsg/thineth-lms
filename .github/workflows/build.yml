@@ -31,6 +31,6 @@ jobs:
 
       - name: Build Next.js application
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/thineth_lms"
           JWT_SECRET: "ci-build-secret-placeholder"
         run: npm run build

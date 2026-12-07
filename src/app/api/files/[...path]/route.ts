@@ -26,7 +26,10 @@ export async function GET(
   }
 
   const safeSegments = segments.map((s) => path.basename(s));
-  const fullPath = path.join(process.cwd(), "uploads", ...safeSegments);
+  const uploadRoot = process.env.VERCEL
+    ? path.join("/tmp", "uploads")
+    : path.join(process.cwd(), "uploads");
+  const fullPath = path.join(uploadRoot, ...safeSegments);
 
   try {
     const data = await readFile(fullPath);
