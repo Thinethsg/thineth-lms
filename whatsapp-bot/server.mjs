@@ -1,6 +1,7 @@
 // ThinethLms Self-Hosted WhatsApp Bot Bridge (QR Scan + Auto Vercel Queue Poller)
-// Run on any Windows PC / Mac / VPS: `node server.mjs` and scan the QR code once!
+// Run: `npm start` and scan the QR code once with WhatsApp -> Linked Devices!
 import http from "node:http";
+import qrcode from "qrcode-terminal";
 
 const PORT = Number(process.env.PORT || 4000);
 const LMS_URL = (
@@ -20,10 +21,13 @@ async function start() {
   function connect() {
     sock = makeWASocket({
       auth: state,
-      printQRInTerminal: true,
     });
     sock.ev.on("creds.update", saveCreds);
-    sock.ev.on("connection.update", ({ connection, lastDisconnect }) => {
+    sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+      if (qr) {
+        console.log("\n=== Scan this QR code in WhatsApp -> Linked Devices ===");
+        qrcode.generate(qr, { small: true });
+      }
       if (connection === "close") {
         isOpen = false;
         const shouldReconnect =
@@ -38,7 +42,7 @@ async function start() {
 
   connect();
 
-  // Poll Vercel /api/whatsapp-bot?pending=1 every 3 seconds so zero ngrok/port-forwarding is needed
+  // Poll Vercel /api/whatsapp-bot?pending=1 every 3 seconds
   setInterval(async () => {
     if (!isOpen || !sock) return;
     try {
@@ -91,7 +95,13 @@ async function start() {
       return;
     }
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ bot: "ThinethLms WhatsApp Bot", status: "running" }));
+    res.end(
+      JSON.stringify({
+        bot: "ThinethLms WhatsApp Bot",
+        connected: isOpen,
+        polling: LMS_URL,
+      })
+    );
   });
 
   server.listen(PORT, () => {
