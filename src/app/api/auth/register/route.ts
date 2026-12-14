@@ -63,10 +63,29 @@ export async function POST(req: NextRequest) {
 
     if (otpCode.length !== 6 || !/^\d{6}$/.test(otpCode)) {
       return NextResponse.json(
-        { error: "Please complete the 6-digit OTP verification step." },
+        { error: "Please enter the 6-digit OTP sent to your email and phone." },
         { status: 400 }
       );
     }
+
+    const otpRecord = await prisma.otpVerification.findFirst({
+      where: {
+        email,
+        phone,
+        code: otpCode,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!otpRecord) {
+      return NextResponse.json(
+        { error: "Invalid or expired OTP. Please request a new OTP." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.otpVerification.deleteMany({ where: { email } });
 
     if (
       !(profilePhoto instanceof File) ||

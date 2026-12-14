@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Video, X, ExternalLink, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Video, X, Lock, ShieldCheck } from "lucide-react";
 
 interface ZoomCheckInModalProps {
   liveClass: {
@@ -16,7 +17,7 @@ interface ZoomCheckInModalProps {
   onClose: () => void;
   onJoined: (result?: {
     platform?: string;
-    zoomUrl?: string | null;
+    classroomUrl?: string;
     youtubeUrl?: string | null;
   }) => void;
 }
@@ -28,13 +29,14 @@ export function ZoomCheckInModal({
   onClose,
   onJoined,
 }: ZoomCheckInModalProps) {
-  const [checkInName, setCheckInName] = useState(defaultName);
-  const [studentCode, setStudentCode] = useState(defaultStudentId || "");
-  const [deviceNote, setDeviceNote] = useState("Laptop / Desktop");
+  const router = useRouter();
+  const [deviceNote, setDeviceNote] = useState("Web Browser");
   const [confirmed, setConfirmed] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joinedZoomUrl, setJoinedZoomUrl] = useState<string | null>(null);
+
+  const lockedId = defaultStudentId || "------";
+  const lockedName = defaultName || "Verified Student";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -50,30 +52,29 @@ export function ZoomCheckInModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           liveClassId: liveClass.id,
-          checkInName,
-          studentCode,
           deviceNote,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to record attendance.");
+        setError(data.error || "Unable to register attendance.");
         return;
       }
 
       onJoined({
         platform: data.platform,
-        zoomUrl: data.zoomUrl,
+        classroomUrl: data.classroomUrl,
         youtubeUrl: data.youtubeUrl,
       });
+
       if (data.platform === "YOUTUBE" && data.youtubeUrl) {
         onClose();
-      } else if (data.zoomUrl) {
-        setJoinedZoomUrl(data.zoomUrl);
-        window.open(data.zoomUrl, "_blank", "noopener,noreferrer");
+      } else if (data.classroomUrl) {
+        onClose();
+        router.push(data.classroomUrl);
       }
     } catch {
-      setError("Network error while checking in.");
+      setError("Network error while registering for classroom.");
     } finally {
       setSubmitting(false);
     }
@@ -81,16 +82,14 @@ export function ZoomCheckInModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="w-full max-w-md rounded-2xl border border-blue-200 bg-white p-6 shadow-xl">
+        <div className="flex items-start justify-between gap-3 border-b border-blue-100 pb-4">
           <div>
             <span className="inline-block rounded-md bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
               {liveClass.courseTitle}
             </span>
             <h2 className="mt-1.5 text-lg font-bold text-slate-900">
-              {liveClass.platform === "YOUTUBE"
-                ? "YouTube Live Check-In Form"
-                : "Zoom Class Check-In Form"}
+              Official Classroom Registration
             </h2>
             <p className="text-xs text-slate-500">{liveClass.title}</p>
           </div>
@@ -103,122 +102,89 @@ export function ZoomCheckInModal({
           </button>
         </div>
 
-        {joinedZoomUrl ? (
-          <div className="mt-5 space-y-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-              <CheckCircle2 className="h-7 w-7" />
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              {error}
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Attendance Recorded &amp; Joining Zoom!
-              </h3>
-              <p className="mt-1 text-xs text-slate-600">
-                If Zoom did not open automatically, click the button below:
-              </p>
+          )}
+
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-900">
+            <div className="flex items-center gap-1.5 font-bold">
+              <Lock className="h-3.5 w-3.5 text-blue-700" />
+              Rename Locked — Official Classroom Identity:
             </div>
-            <a
-              href={joinedZoomUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700"
-            >
-              <Video className="h-4 w-4" />
-              Open Zoom Meeting Now
-              <ExternalLink className="h-4 w-4" />
-            </a>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Close
-            </button>
+            <div className="mt-1 font-mono text-sm font-extrabold text-blue-700">
+              {lockedId} - {lockedName}
+            </div>
+            <p className="mt-1 text-[11px] text-blue-700">
+              Renaming in the Zoom app is disabled. You will join exclusively via your web browser with this verified identity.
+            </p>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-                {error}
-              </div>
-            )}
 
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
-              <div className="font-bold">Zoom Display Name Preview:</div>
-              <div className="mt-1 font-mono text-sm font-extrabold text-blue-700">
-                {studentCode || "000000"} - {checkInName || "Your Name"}
-              </div>
-              <p className="mt-1 text-[11px] text-blue-700">
-                Renaming inside the Zoom app is disabled. Your Student ID and Name are required here to set your Zoom display name before joining.
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                6-Digit Student ID *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                pattern="\d{6}"
-                value={studentCode}
-                onChange={(e) => setStudentCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="Enter 6-digit Student ID"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold tracking-widest focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Student Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={checkInName}
-                onChange={(e) => setCheckInName(e.target.value)}
-                placeholder="Enter your full name"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Joining Device / Session Note
-              </label>
-              <input
-                type="text"
-                value={deviceNote}
-                onChange={(e) => setDeviceNote(e.target.value)}
-                placeholder="e.g., Laptop, Mobile Phone, or Topic Question"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-xs text-slate-700">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600"
-              />
-              I confirm my attendance and will join the live Zoom class now.
+          <div>
+            <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
+              <Lock className="h-3 w-3 text-slate-400" />
+              6-Digit Student ID (Locked)
             </label>
+            <input
+              type="text"
+              readOnly
+              value={lockedId}
+              className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold tracking-widest text-slate-600"
+            />
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
-            >
-              <Video className="h-4 w-4" />
-              {submitting
-                ? "Submitting & Joining..."
-                : liveClass.platform === "YOUTUBE"
-                  ? "Submit & Watch YouTube Live"
-                  : "Submit & Auto-Join Zoom Class"}
-            </button>
-          </form>
-        )}
+          <div>
+            <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
+              <Lock className="h-3 w-3 text-slate-400" />
+              Student Full Name (Locked)
+            </label>
+            <input
+              type="text"
+              readOnly
+              value={lockedName}
+              className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Browser Session Note (optional)
+            </label>
+            <input
+              type="text"
+              value={deviceNote}
+              onChange={(e) => setDeviceNote(e.target.value)}
+              placeholder="Web Browser"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-blue-600"
+            />
+            I confirm my attendance and agree to join via Web Browser only.
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-md shadow-blue-500/25 transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            <Video className="h-4 w-4" />
+            {submitting
+              ? "Registering & Opening Classroom..."
+              : liveClass.platform === "YOUTUBE"
+                ? "Confirm & Watch YouTube Live"
+                : "Confirm & Join Classroom"}
+          </button>
+        </form>
       </div>
     </div>
   );

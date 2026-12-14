@@ -7,6 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model OtpVerification {
+  id        String   @id @default(cuid())
+  email     String
+  phone     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, phone])
+}
+
 model User {
   id                 String           @id @default(cuid())
   studentId          String?          @unique // 6-digit numeric ID for students
@@ -89,13 +100,16 @@ model LiveClass {
 }
 
 model Attendance {
-  id          String    @id @default(cuid())
-  userId      String
-  liveClassId String
-  checkInName String?
-  studentCode String?
-  deviceNote  String?
-  joinedAt    DateTime  @default(now())
+  id                  String    @id @default(cuid())
+  userId              String
+  liveClassId         String
+  checkInName         String?
+  studentCode         String?
+  zoomDisplayName     String?
+  zoomRegisteredEmail String?
+  browserOnly         Boolean   @default(true)
+  deviceNote          String?
+  joinedAt            DateTime  @default(now())
 
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   liveClass   LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)

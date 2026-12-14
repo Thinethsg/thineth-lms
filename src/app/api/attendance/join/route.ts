@@ -2,6 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+function extractZoomMeetingNumber(zoomUrl: string | null, meetingId: string | null): string | null {
+  if (meetingId) {
+    const digits = meetingId.replace(/\D/g, "");
+    if (digits.length >= 9) return digits;
+  }
+  if (zoomUrl) {
+    const match = zoomUrl.match(/\/j\/(\d{9,12})/);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   const session = await requireSession("student");
   if (!session) {
@@ -10,20 +22,21 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const liveClassId = String(body.liveClassId || "").trim();
-  const checkInName = String(body.checkInName || "").trim();
-  const studentCode = String(body.studentCode || "").trim();
-  const deviceNote = body.deviceNote ? String(body.deviceNote).trim() : null;
+  const deviceNote = body.deviceNote ? String(body.deviceNote).trim() : "Web Browser";
 
   if (!liveClassId) {
     return NextResponse.json({ error: "liveClassId is required." }, { status: 400 });
   }
 
-  if (!checkInName || !/^\d{6}$/.test(studentCode)) {
+  // Locked to verified student account (prevents renaming/spoofing)
+  const student = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { fullName: true, studentId: true, academyEmail: true, email: true },
+  });
+
+  if (!student?.studentId || !student.fullName) {
     return NextResponse.json(
-      {
-        error:
-          "Both your 6-digit Student ID and Student Name are required to rename your profile before joining.",
-      },
+      { error: "Verified 6-digit Student ID and Name are required." },
       { status: 400 }
     );
   }
@@ -72,6 +85,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const zoomDisplayName = `${student.studentId} - ${student.fullName}`;
+  const zoomRegisteredEmail =
+    student.academyEmail || `${student.studentId}@thinetheduacademy.lk`;
+
   await prisma.attendance.upsert({
     where: {
       userId_liveClassId: {
@@ -81,42 +98,39 @@ export async function POST(req: NextRequest) {
     },
     update: {
       joinedAt: new Date(),
-      checkInName,
-      studentCode,
+      checkInName: student.fullName,
+      studentCode: student.studentId,
+      zoomDisplayName,
+      zoomRegisteredEmail,
+      browserOnly: true,
       deviceNote,
     },
     create: {
       userId: session.userId,
       liveClassId: liveClass.id,
-      checkInName,
-      studentCode,
+      checkInName: student.fullName,
+      studentCode: student.studentId,
+      zoomDisplayName,
+      zoomRegisteredEmail,
+      browserOnly: true,
       deviceNote,
     },
   });
 
-  const displayName = `${studentCode} - ${checkInName}`;
-  let finalZoomUrl = liveClass.zoomUrl;
-  if (finalZoomUrl) {
-    try {
-      const u = new URL(finalZoomUrl);
-      u.searchParams.set("uname", displayName);
-      finalZoomUrl = u.toString();
-    } catch {
-      // keep original if not valid URL
-    }
-  }
+  // Build browser-only Zoom Web Client URL (never desktop app) if Zoom meeting ID is available
+  const meetingNumber = extractZoomMeetingNumber(liveClass.zoomUrl, liveClass.meetingId);
+  const webZoomUrl = meetingNumber
+    ? `https://app.zoom.us/wc/join/${meetingNumber}?uname=${encodeURIComponent(zoomDisplayName)}`
+    : liveClass.zoomUrl;
 
   return NextResponse.json({
     success: true,
     platform: liveClass.platform,
-    zoomUrl: finalZoomUrl,
+    classroomUrl: `/dashboard/classroom/${liveClass.id}`,
+    webZoomUrl,
     youtubeUrl: liveClass.youtubeUrl,
-    displayName,
-    meetingId: liveClass.meetingId,
-    passcode: liveClass.passcode,
-    message:
-      liveClass.platform === "YOUTUBE"
-        ? "Attendance recorded! Opening YouTube Live session..."
-        : `Attendance recorded as "${displayName}"! Opening Zoom session...`,
+    displayName: zoomDisplayName,
+    registeredEmail: zoomRegisteredEmail,
+    message: `Official Zoom registration complete as "${zoomDisplayName}". Opening browser classroom...`,
   });
 }

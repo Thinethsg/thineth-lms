@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Video, PlayCircle, Download, ExternalLink, CheckCircle2, FileText, Radio, Lock } from "lucide-react";
+import { Video, PlayCircle, Download, CheckCircle2, FileText, Radio, Lock } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
+import { VideoWatermark } from "@/components/VideoWatermark";
 import { toYouTubeEmbedUrl } from "@/lib/youtube";
 import { getLiveSessionStatus } from "@/lib/liveStatus";
 
@@ -116,7 +117,11 @@ export default function ClassesPortalPage() {
                 Close Player
               </button>
             </div>
-            <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+              <VideoWatermark
+                studentName={studentInfo.fullName}
+                studentId={studentInfo.studentId}
+              />
               <iframe
                 src={activeVideo.embedUrl}
                 title={activeVideo.title}
@@ -273,12 +278,6 @@ export default function ClassesPortalPage() {
                           Attended
                         </span>
                       )}
-                      {cls.meetingId && (
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          Meeting ID: <code>{cls.meetingId}</code> • Passcode:{" "}
-                          <code>{cls.passcode || "None"}</code>
-                        </p>
-                      )}
                     </div>
 
                     {status.unlocked ? (
@@ -292,11 +291,10 @@ export default function ClassesPortalPage() {
                             platform: "ZOOM",
                           })
                         }
-                        className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700"
+                        className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700"
                       >
                         <Video className="h-4 w-4" />
-                        Rename &amp; Join Zoom
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        Join Classroom
                       </button>
                     ) : (
                       <div className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-500">

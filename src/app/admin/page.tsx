@@ -173,6 +173,16 @@ interface AdminOverview {
     isPinned: boolean;
     createdAt: string;
   }>;
+  attendances: Array<{
+    id: string;
+    zoomDisplayName: string | null;
+    zoomRegisteredEmail: string | null;
+    browserOnly: boolean;
+    deviceNote: string | null;
+    joinedAt: string;
+    user: { fullName: string; studentId: string | null; academyEmail: string | null };
+    liveClass: { title: string; platform: string };
+  }>;
 }
 
 export default function TeacherAdminPage() {
@@ -1419,6 +1429,55 @@ export default function TeacherAdminPage() {
                     </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+
+            {/* Zoom & Live Attendance Database */}
+            <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                Zoom &amp; Live Classroom Attendance Database ({data?.attendances?.length || 0})
+              </h2>
+              {!data?.attendances || data.attendances.length === 0 ? (
+                <p className="text-sm text-slate-500">No student attendance records yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-blue-100 text-[11px] font-bold uppercase text-slate-500">
+                        <th className="pb-2.5 pr-4">Student ID</th>
+                        <th className="pb-2.5 pr-4">Zoom Display Name</th>
+                        <th className="pb-2.5 pr-4">Registered Email</th>
+                        <th className="pb-2.5 pr-4">Class</th>
+                        <th className="pb-2.5 pr-4">Mode</th>
+                        <th className="pb-2.5">Joined At</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.attendances.map((att) => (
+                        <tr key={att.id}>
+                          <td className="py-2.5 pr-4 font-bold text-blue-700">
+                            {att.user.studentId}
+                          </td>
+                          <td className="py-2.5 pr-4 font-semibold text-slate-900">
+                            {att.zoomDisplayName || `${att.user.studentId} - ${att.user.fullName}`}
+                          </td>
+                          <td className="py-2.5 pr-4 text-slate-600">
+                            {att.zoomRegisteredEmail || att.user.academyEmail || "-"}
+                          </td>
+                          <td className="py-2.5 pr-4 text-slate-800">{att.liveClass.title}</td>
+                          <td className="py-2.5 pr-4">
+                            <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                              {att.browserOnly ? "Web Browser" : "App"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-slate-500">
+                            {new Date(att.joinedAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>

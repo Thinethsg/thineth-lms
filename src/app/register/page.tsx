@@ -28,7 +28,8 @@ export default function RegisterPage() {
   const [nicFront, setNicFront] = useState<File | null>(null);
   const [nicBack, setNicBack] = useState<File | null>(null);
 
-  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
@@ -38,22 +39,38 @@ export default function RegisterPage() {
     message: string;
   } | null>(null);
 
-  function handleSendOtp() {
+  async function handleSendOtp() {
     if (!form.email || !form.phone) {
       setError("Please enter your Email and Phone Number before requesting an OTP.");
       return;
     }
     setError(null);
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    setGeneratedOtp(code);
+    setSendingOtp(true);
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, phone: form.phone }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to send OTP.");
+      } else {
+        setOtpSent(true);
+      }
+    } catch {
+      setError("Network error while sending OTP.");
+    } finally {
+      setSendingOtp(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (!generatedOtp || form.otpCode !== generatedOtp) {
-      setError("Please request and enter the matching 6-digit OTP verification code.");
+    if (!otpSent || !/^\d{6}$/.test(form.otpCode)) {
+      setError("Please request the OTP and enter the 6-digit code sent to your email and phone.");
       return;
     }
 
@@ -316,30 +333,37 @@ export default function RegisterPage() {
                       OTP Verification
                     </h3>
                     <p className="text-xs text-slate-600">
-                      Verify your email/phone before generating your 6-digit Student ID.
+                      A 6-digit OTP will be sent to your Email &amp; Phone Number.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleSendOtp}
-                    className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    disabled={sendingOtp}
+                    className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
-                    {generatedOtp ? "Resend OTP" : "Send 6-Digit OTP"}
+                    {sendingOtp
+                      ? "Sending OTP..."
+                      : otpSent
+                        ? "Resend OTP"
+                        : "Send 6-Digit OTP"}
                   </button>
                 </div>
 
-                {generatedOtp && (
+                {otpSent && (
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                     <input
                       type="text"
                       maxLength={6}
                       value={form.otpCode}
-                      onChange={(e) => setForm({ ...form, otpCode: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, otpCode: e.target.value.replace(/\D/g, "") })
+                      }
                       placeholder="Enter 6-digit OTP"
                       className="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold tracking-widest sm:w-48"
                     />
                     <span className="text-xs font-medium text-blue-800">
-                      Verification OTP code: <strong>{generatedOtp}</strong>
+                      OTP sent to <strong>{form.email}</strong> &amp; <strong>{form.phone}</strong>. Check your inbox/SMS.
                     </span>
                   </div>
                 )}
