@@ -9,14 +9,25 @@ interface SendEmailParams {
   userId?: string;
 }
 
+export function isEmailBotConfigured(): boolean {
+  return Boolean(
+    process.env.RESEND_API_KEY ||
+      (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) ||
+      (process.env.SMTP_USER && process.env.SMTP_PASS)
+  );
+}
+
 export async function sendEmail({
   to,
   subject,
   html,
   text,
   userId,
-}: SendEmailParams): Promise<{ delivered: boolean; mode: "smtp" | "local-log" }> {
-  // Always persist email log for auditability & dev preview
+}: SendEmailParams): Promise<{
+  delivered: boolean;
+  mode: "resend" | "smtp" | "local-log";
+  error?: string;
+}> {
   await prisma.emailLog.create({
     data: {
       userId: userId ?? null,
@@ -26,9 +37,44 @@ export async function sendEmail({
     },
   });
 
-  const host = process.env.SMTP_HOST;
+  const fromAddress =
+    process.env.SMTP_FROM ||
+    "A.G. Thineth Thathsara Academy <no-reply@thinetheduacademy.lk>";
+
+  // 1. Resend API (recommended for Vercel)
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM || "onboarding@resend.dev",
+          to: [to],
+          subject,
+          html,
+          text,
+        }),
+      });
+      if (res.ok) return { delivered: true, mode: "resend" };
+      const errText = await res.text();
+      console.error("[Email Bot - Resend] Delivery failed:", errText);
+      return { delivered: false, mode: "resend", error: errText };
+    } catch (err) {
+      return {
+        delivered: false,
+        mode: "resend",
+        error: err instanceof Error ? err.message : "Resend request failed",
+      };
+    }
+  }
+
+  // 2. SMTP (Gmail App Password / Custom SMTP)
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
+  const host = process.env.SMTP_HOST || (user?.includes("@gmail.com") ? "smtp.gmail.com" : "");
 
   if (host && user && pass) {
     try {
@@ -40,9 +86,7 @@ export async function sendEmail({
       });
 
       await transporter.sendMail({
-        from:
-          process.env.SMTP_FROM ||
-          "A.G. Thineth Thathsara Academy <no-reply@thinethacademy.lk>",
+        from: fromAddress,
         to,
         subject,
         text,
@@ -51,13 +95,17 @@ export async function sendEmail({
 
       return { delivered: true, mode: "smtp" };
     } catch (err) {
-      console.error("[Email] SMTP delivery failed, logged locally:", err);
-      return { delivered: false, mode: "local-log" };
+      console.error("[Email Bot - SMTP] Delivery failed:", err);
+      return {
+        delivered: false,
+        mode: "smtp",
+        error: err instanceof Error ? err.message : "SMTP send failed",
+      };
     }
   }
 
-  console.info(`[Email Local Log] To: ${to} | Subject: ${subject}\n${text}`);
-  return { delivered: true, mode: "local-log" };
+  console.info(`[Email Bot Local Log] To: ${to} | Subject: ${subject}`);
+  return { delivered: false, mode: "local-log" };
 }
 
 export async function sendWelcomeStudentEmail(params: {
@@ -80,16 +128,14 @@ export async function sendWelcomeStudentEmail(params: {
     `How to Sign In:`,
     `1. Go to the Student Sign-In Portal (/login).`,
     `2. Enter your 6-Digit Student ID (${params.studentId}) or Academy Email (${params.academyEmail}) and the password you created.`,
-    `3. Once inside, you can enroll in classes, upload bank slips, join Zoom sessions, and track study packs.`,
-    ``,
-    `Note: Your NIC and profile photo will be reviewed by the Teacher Admin shortly.`,
+    `3. Once inside, you can enroll in classes, upload bank slips, join classroom sessions, and track study packs.`,
     ``,
     `Best regards,`,
     `A.G. Thineth Thathsara Academy`,
   ].join("\n");
 
   const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #dbeafe; border-radius: 12px;">
       <h2 style="color: #0f172a; margin-bottom: 8px;">Welcome to A.G. Thineth Thathsara Academy</h2>
       <p style="color: #475569;">Hello <strong>${params.fullName}</strong>,</p>
       <p style="color: #475569;">Your student account has been created in <strong>Pending Verification / Active</strong> state.</p>
@@ -100,7 +146,7 @@ export async function sendWelcomeStudentEmail(params: {
       </div>
       <p style="color: #475569; font-size: 14px;">
         <strong>Login Instructions:</strong><br/>
-        Use your 6-digit Student ID (<code>${params.studentId}</code>) and your chosen password at the Student Sign-In Portal.
+        Use your 6-digit Student ID (<code>${params.studentId}</code>) or Academy Email (<code>${params.academyEmail}</code>) and your chosen password at the Student Sign-In Portal.
       </p>
       <p style="color: #64748b; font-size: 12px; margin-top: 24px;">A.G. Thineth Thathsara — Teacher LMS &amp; Academy Platform</p>
     </div>

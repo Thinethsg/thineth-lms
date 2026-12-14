@@ -22,6 +22,7 @@ import {
   Calendar,
   Clock,
   Trash2,
+  MessageCircle,
 } from "lucide-react";
 import {
   COURIER_CARRIERS,
@@ -39,6 +40,7 @@ type AdminTab =
   | "exams"
   | "deliveries"
   | "notices"
+  | "whatsapp"
   | "content"
   | "topmate";
 
@@ -183,6 +185,24 @@ interface AdminOverview {
     user: { fullName: string; studentId: string | null; academyEmail: string | null };
     liveClass: { title: string; platform: string };
   }>;
+  whatsAppLogs: Array<{
+    id: string;
+    phone: string;
+    direction: string;
+    message: string;
+    provider: string;
+    status: string;
+    createdAt: string;
+  }>;
+  emailLogs: Array<{
+    id: string;
+    toEmail: string;
+    subject: string;
+    body: string;
+    sentAt: string;
+  }>;
+  emailBotConfigured: boolean;
+  whatsAppConfigured: boolean;
 }
 
 export default function TeacherAdminPage() {
@@ -284,6 +304,12 @@ export default function TeacherAdminPage() {
     message: "",
     category: "General",
     isPinned: false,
+  });
+
+  const [emailBotForm, setEmailBotForm] = useState({
+    to: "",
+    subject: "Test Email from ThinethLms Email Bot",
+    message: "Hello! Your ThinethLms Email Bot on Vercel is working.",
   });
 
   const [topmateForm, setTopmateForm] = useState({
@@ -700,6 +726,18 @@ export default function TeacherAdminPage() {
     await loadOverview();
   }
 
+  async function sendTestEmailBot(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/email-bot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(emailBotForm),
+    });
+    const d = await res.json();
+    setBanner(res.ok ? d.message : `Error: ${d.error}`);
+    await loadOverview();
+  }
+
   async function addTopmateNote(e: React.FormEvent) {
     e.preventDefault();
     await fetch("/api/admin/topmate", {
@@ -720,6 +758,7 @@ export default function TeacherAdminPage() {
     { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
     { id: "notices", label: "Notice Board", icon: Megaphone },
+    { id: "whatsapp", label: "Email & WhatsApp Bots", icon: MessageCircle },
     { id: "content", label: "About & Support", icon: FileEdit },
     { id: "topmate", label: "Private Topmate.io Hub", icon: Sparkles },
   ];
@@ -1968,6 +2007,213 @@ export default function TeacherAdminPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* 6b. ThinethLms Email & WhatsApp Bots */}
+        {tab === "whatsapp" && (
+          <div className="space-y-6">
+            {/* ThinethLms Email Bot */}
+            <div className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl font-bold text-slate-900">
+                    ThinethLms Email Bot (OTP &amp; Welcome Emails)
+                  </h1>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Sends 6-digit registration OTPs and automated welcome emails with Student IDs.
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    data?.emailBotConfigured
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {data?.emailBotConfigured
+                    ? "Email Bot Active"
+                    : "Add RESEND_API_KEY or SMTP in Vercel"}
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-xs">
+                  <div className="font-bold text-slate-900">
+                    Vercel Environment Variables for Email Bot
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-slate-600">
+                    <li>
+                      • <strong>Option 1 (Resend — Easiest):</strong> <code>RESEND_API_KEY</code> (and optional <code>RESEND_FROM</code>)
+                    </li>
+                    <li>
+                      • <strong>Option 2 (Gmail SMTP):</strong> <code>SMTP_HOST=smtp.gmail.com</code>, <code>SMTP_PORT=587</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> (App Password)
+                    </li>
+                  </ul>
+                </div>
+
+                <form onSubmit={sendTestEmailBot} className="space-y-2 text-xs">
+                  <input
+                    type="email"
+                    required
+                    placeholder="Recipient Email to Test"
+                    value={emailBotForm.to}
+                    onChange={(e) => setEmailBotForm({ ...emailBotForm, to: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Subject"
+                    value={emailBotForm.subject}
+                    onChange={(e) =>
+                      setEmailBotForm({ ...emailBotForm, subject: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                  <button className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700">
+                    Send Test Email
+                  </button>
+                </form>
+              </div>
+
+              {data?.emailLogs && data.emailLogs.length > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-blue-100 text-[11px] font-bold uppercase text-slate-500">
+                        <th className="pb-2 pr-4">To</th>
+                        <th className="pb-2 pr-4">Subject</th>
+                        <th className="pb-2">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.emailLogs.slice(0, 10).map((log) => (
+                        <tr key={log.id}>
+                          <td className="py-2 pr-4 font-semibold text-slate-900">
+                            {log.toEmail}
+                          </td>
+                          <td className="py-2 pr-4 text-slate-700">{log.subject}</td>
+                          <td className="py-2 text-slate-500">
+                            {new Date(log.sentAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl font-bold text-slate-900">
+                    ThinethLms WhatsApp Bot (Vercel Setup)
+                  </h1>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Sends 6-digit registration OTPs via WhatsApp and auto-replies to student messages (<code>BANK</code>, <code>CLASSES</code>, <code>HELP</code>).
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    data?.whatsAppConfigured
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {data?.whatsAppConfigured
+                    ? "Gateway Connected"
+                    : "Add Vercel Env Vars to Activate"}
+                </span>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 text-xs">
+                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
+                  <div className="font-bold text-slate-900">
+                    Webhook Endpoint URL (Meta / Bot)
+                  </div>
+                  <code className="mt-1 block break-all rounded bg-white px-2.5 py-1.5 font-mono text-blue-700">
+                    https://thineth-lms-prisma.vercel.app/api/whatsapp-bot
+                  </code>
+                  <div className="mt-2 text-slate-600">
+                    Verify Token:{" "}
+                    <code className="rounded bg-white px-1.5 py-0.5 font-bold">
+                      thinethlms-whatsapp-verify-2026
+                    </code>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="font-bold text-slate-900">
+                    Vercel Environment Variables Required
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-slate-600">
+                    <li>
+                      • <strong>Meta Cloud API:</strong> <code>WHATSAPP_TOKEN</code> +{" "}
+                      <code>WHATSAPP_PHONE_NUMBER_ID</code>
+                    </li>
+                    <li>
+                      • <strong>OR QR Bot Bridge:</strong>{" "}
+                      <code>WHATSAPP_BOT_WEBHOOK_URL</code> (see <code>whatsapp-bot/server.mjs</code>)
+                    </li>
+                    <li>
+                      • <strong>OR Twilio WhatsApp:</strong>{" "}
+                      <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code>,{" "}
+                      <code>TWILIO_WHATSAPP_FROM</code>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm">
+              <h2 className="mb-4 text-base font-bold text-slate-900">
+                WhatsApp Bot OTP &amp; Message Logs ({data?.whatsAppLogs?.length || 0})
+              </h2>
+              {!data?.whatsAppLogs || data.whatsAppLogs.length === 0 ? (
+                <p className="text-sm text-slate-500">No WhatsApp bot activity yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-blue-100 text-[11px] font-bold uppercase text-slate-500">
+                        <th className="pb-2 pr-4">Phone</th>
+                        <th className="pb-2 pr-4">Direction</th>
+                        <th className="pb-2 pr-4">Provider</th>
+                        <th className="pb-2 pr-4">Status</th>
+                        <th className="pb-2 pr-4">Message</th>
+                        <th className="pb-2">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.whatsAppLogs.map((log) => (
+                        <tr key={log.id}>
+                          <td className="py-2 pr-4 font-bold text-slate-900">+{log.phone}</td>
+                          <td className="py-2 pr-4">{log.direction}</td>
+                          <td className="py-2 pr-4 text-slate-600">{log.provider}</td>
+                          <td className="py-2 pr-4">
+                            <span
+                              className={`rounded px-2 py-0.5 font-bold ${
+                                log.status === "SENT" || log.status === "RECEIVED"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-rose-100 text-rose-700"
+                              }`}
+                            >
+                              {log.status}
+                            </span>
+                          </td>
+                          <td className="py-2 pr-4 text-slate-700">{log.message}</td>
+                          <td className="py-2 text-slate-500">
+                            {new Date(log.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -289,3 +289,13 @@ model Notice {
   isPinned  Boolean  @default(false)
   createdAt DateTime @default(now())
 }
+
+model WhatsAppLog {
+  id        String   @id @default(cuid())
+  phone     String
+  direction String   @default("OUTBOUND") // "OUTBOUND" | "INBOUND"
+  message   String
+  provider  String   @default("thinethlms-bot")
+  status    String   @default("SENT") // "SENT" | "FAILED" | "RECEIVED"
+  createdAt DateTime @default(now())
+}

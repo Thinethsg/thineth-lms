@@ -63,22 +63,14 @@ export async function POST(req: NextRequest) {
 
     if (otpCode.length !== 6 || !/^\d{6}$/.test(otpCode)) {
       return NextResponse.json(
-        { error: "Please enter the 6-digit WhatsApp OTP sent to your phone number." },
+        { error: "Please enter the 6-digit OTP sent to your email address." },
         { status: 400 }
       );
     }
 
-    const digits = phone.replace(/\D/g, "");
-    const normalizedPhone =
-      digits.startsWith("0") && digits.length === 10
-        ? "94" + digits.slice(1)
-        : digits.length === 9 && digits.startsWith("7")
-          ? "94" + digits
-          : digits;
-
     const otpRecord = await prisma.otpVerification.findFirst({
       where: {
-        phone: { in: [phone, normalizedPhone] },
+        email,
         code: otpCode,
         expiresAt: { gt: new Date() },
       },
@@ -87,13 +79,13 @@ export async function POST(req: NextRequest) {
 
     if (!otpRecord) {
       return NextResponse.json(
-        { error: "Invalid or expired WhatsApp OTP. Please request a new OTP." },
+        { error: "Invalid or expired Email OTP. Please request a new OTP." },
         { status: 400 }
       );
     }
 
     await prisma.otpVerification.deleteMany({
-      where: { phone: { in: [phone, normalizedPhone] } },
+      where: { email },
     });
 
     if (

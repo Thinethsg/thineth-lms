@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isEmailBotConfigured } from "@/lib/email";
 
 export async function GET() {
   const session = await requireSession("teacher");
@@ -25,6 +26,8 @@ export async function GET() {
     bankAccounts,
     notices,
     attendances,
+    whatsAppLogs,
+    emailLogs,
   ] = await Promise.all([
     prisma.user.findMany({
       where: { role: "student" },
@@ -102,6 +105,14 @@ export async function GET() {
       orderBy: { joinedAt: "desc" },
       take: 100,
     }),
+    prisma.whatsAppLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
+    prisma.emailLog.findMany({
+      orderBy: { sentAt: "desc" },
+      take: 30,
+    }),
   ]);
 
   return NextResponse.json({
@@ -121,5 +132,13 @@ export async function GET() {
     bankAccounts,
     notices,
     attendances,
+    whatsAppLogs,
+    emailLogs,
+    emailBotConfigured: isEmailBotConfigured(),
+    whatsAppConfigured: Boolean(
+      process.env.WHATSAPP_BOT_WEBHOOK_URL ||
+        (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) ||
+        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_WHATSAPP_FROM)
+    ),
   });
 }
