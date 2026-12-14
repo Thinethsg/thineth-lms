@@ -40,8 +40,8 @@ export default function RegisterPage() {
   } | null>(null);
 
   async function handleSendOtp() {
-    if (!form.email || !form.phone) {
-      setError("Please enter your Email and Phone Number before requesting an OTP.");
+    if (!form.phone) {
+      setError("Please enter your Phone Number before requesting an SMS OTP.");
       return;
     }
     setError(null);
@@ -50,16 +50,16 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.email, phone: form.phone }),
+        body: JSON.stringify({ phone: form.phone, email: form.email }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to send OTP.");
+        setError(data.error || "Failed to send SMS OTP.");
       } else {
         setOtpSent(true);
       }
     } catch {
-      setError("Network error while sending OTP.");
+      setError("Network error while sending SMS OTP.");
     } finally {
       setSendingOtp(false);
     }
@@ -333,7 +333,7 @@ export default function RegisterPage() {
                       OTP Verification
                     </h3>
                     <p className="text-xs text-slate-600">
-                      A 6-digit OTP will be sent to your Email &amp; Phone Number.
+                      A 6-digit verification OTP will be sent via SMS to your Phone Number only.
                     </p>
                   </div>
                   <button
@@ -343,10 +343,10 @@ export default function RegisterPage() {
                     className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {sendingOtp
-                      ? "Sending OTP..."
+                      ? "Sending SMS..."
                       : otpSent
-                        ? "Resend OTP"
-                        : "Send 6-Digit OTP"}
+                        ? "Resend SMS OTP"
+                        : "Send SMS OTP"}
                   </button>
                 </div>
 
@@ -359,11 +359,11 @@ export default function RegisterPage() {
                       onChange={(e) =>
                         setForm({ ...form, otpCode: e.target.value.replace(/\D/g, "") })
                       }
-                      placeholder="Enter 6-digit OTP"
+                      placeholder="Enter 6-digit SMS OTP"
                       className="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold tracking-widest sm:w-48"
                     />
                     <span className="text-xs font-medium text-blue-800">
-                      OTP sent to <strong>{form.email}</strong> &amp; <strong>{form.phone}</strong>. Check your inbox/SMS.
+                      SMS OTP sent to <strong>{form.phone}</strong>. Please check your phone messages.
                     </span>
                   </div>
                 )}
