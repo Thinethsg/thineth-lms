@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
 
     if (otpCode.length !== 6 || !/^\d{6}$/.test(otpCode)) {
       return NextResponse.json(
-        { error: "Please enter the 6-digit SMS OTP sent to your phone number." },
+        { error: "Please enter the 6-digit WhatsApp OTP sent to your phone number." },
         { status: 400 }
       );
     }
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     if (!otpRecord) {
       return NextResponse.json(
-        { error: "Invalid or expired SMS OTP. Please request a new OTP." },
+        { error: "Invalid or expired WhatsApp OTP. Please request a new OTP." },
         { status: 400 }
       );
     }

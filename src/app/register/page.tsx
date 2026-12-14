@@ -41,7 +41,7 @@ export default function RegisterPage() {
 
   async function handleSendOtp() {
     if (!form.phone) {
-      setError("Please enter your Phone Number before requesting an SMS OTP.");
+      setError("Please enter your WhatsApp Phone Number before requesting an OTP.");
       return;
     }
     setError(null);
@@ -54,12 +54,12 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to send SMS OTP.");
+        setError(data.error || "Failed to send WhatsApp OTP.");
       } else {
         setOtpSent(true);
       }
     } catch {
-      setError("Network error while sending SMS OTP.");
+      setError("Network error while sending WhatsApp OTP.");
     } finally {
       setSendingOtp(false);
     }
@@ -333,20 +333,20 @@ export default function RegisterPage() {
                       OTP Verification
                     </h3>
                     <p className="text-xs text-slate-600">
-                      A 6-digit verification OTP will be sent via SMS to your Phone Number only.
+                      A 6-digit verification OTP will be sent only via WhatsApp Bot to your Phone Number.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleSendOtp}
                     disabled={sendingOtp}
-                    className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                   >
                     {sendingOtp
-                      ? "Sending SMS..."
+                      ? "Sending WhatsApp..."
                       : otpSent
-                        ? "Resend SMS OTP"
-                        : "Send SMS OTP"}
+                        ? "Resend WhatsApp OTP"
+                        : "Send WhatsApp OTP"}
                   </button>
                 </div>
 
@@ -359,11 +359,11 @@ export default function RegisterPage() {
                       onChange={(e) =>
                         setForm({ ...form, otpCode: e.target.value.replace(/\D/g, "") })
                       }
-                      placeholder="Enter 6-digit SMS OTP"
+                      placeholder="Enter 6-digit WhatsApp OTP"
                       className="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold tracking-widest sm:w-48"
                     />
-                    <span className="text-xs font-medium text-blue-800">
-                      SMS OTP sent to <strong>{form.phone}</strong>. Please check your phone messages.
+                    <span className="text-xs font-medium text-emerald-800">
+                      WhatsApp OTP sent to <strong>{form.phone}</strong>. Please check your WhatsApp messages.
                     </span>
                   </div>
                 )}

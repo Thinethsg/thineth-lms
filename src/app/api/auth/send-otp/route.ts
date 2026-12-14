@@ -15,57 +15,103 @@ function normalizeSriLankanPhone(raw: string): string {
   return digits;
 }
 
-async function dispatchSms(phone94: string, message: string): Promise<{
+async function dispatchWhatsAppOtp(
+  phone94: string,
+  code: string,
+  message: string
+): Promise<{
   sent: boolean;
   provider: string;
   error?: string;
 }> {
-  // 1. Notify.lk (Sri Lanka)
-  if (process.env.NOTIFY_LK_USER_ID && process.env.NOTIFY_LK_API_KEY) {
-    const senderId = process.env.NOTIFY_LK_SENDER_ID || "NotifyDEMO";
-    const url = new URL("https://app.notify.lk/api/v1/send");
-    url.searchParams.set("user_id", process.env.NOTIFY_LK_USER_ID);
-    url.searchParams.set("api_key", process.env.NOTIFY_LK_API_KEY);
-    url.searchParams.set("sender_id", senderId);
-    url.searchParams.set("to", phone94);
-    url.searchParams.set("message", message);
-
-    const res = await fetch(url.toString(), { method: "POST" });
-    if (res.ok) return { sent: true, provider: "notify.lk" };
-    return { sent: false, provider: "notify.lk", error: await res.text() };
-  }
-
-  // 2. Text.lk (Sri Lanka)
-  if (process.env.TEXTLK_API_TOKEN) {
-    const res = await fetch("https://app.text.lk/api/v3/sms/send", {
+  // 1. Custom WhatsApp Bot Webhook (Baileys / WWebJS / UltraMsg / Green-API / n8n)
+  if (process.env.WHATSAPP_BOT_WEBHOOK_URL) {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (process.env.WHATSAPP_BOT_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.WHATSAPP_BOT_TOKEN}`;
+    }
+    const res = await fetch(process.env.WHATSAPP_BOT_WEBHOOK_URL, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.TEXTLK_API_TOKEN}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers,
       body: JSON.stringify({
-        recipient: phone94,
-        sender_id: process.env.TEXTLK_SENDER_ID || "TextLKDemo",
-        type: "plain",
+        phone: phone94,
+        to: `+${phone94}`,
+        whatsappId: `${phone94}@c.us`,
+        code,
         message,
       }),
     });
-    if (res.ok) return { sent: true, provider: "text.lk" };
-    return { sent: false, provider: "text.lk", error: await res.text() };
+    if (res.ok) return { sent: true, provider: "whatsapp-bot-webhook" };
+    return {
+      sent: false,
+      provider: "whatsapp-bot-webhook",
+      error: await res.text(),
+    };
   }
 
-  // 3. Twilio
+  // 2. Official Meta WhatsApp Cloud API
+  if (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
+    const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
+    const payload = templateName
+      ? {
+          messaging_product: "whatsapp",
+          to: phone94,
+          type: "template",
+          template: {
+            name: templateName,
+            language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en_US" },
+            components: [
+              {
+                type: "body",
+                parameters: [{ type: "text", text: code }],
+              },
+            ],
+          },
+        }
+      : {
+          messaging_product: "whatsapp",
+          to: phone94,
+          type: "text",
+          text: { body: message },
+        };
+
+    const res = await fetch(
+      `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (res.ok) return { sent: true, provider: "whatsapp-cloud-api" };
+    return {
+      sent: false,
+      provider: "whatsapp-cloud-api",
+      error: await res.text(),
+    };
+  }
+
+  // 3. Twilio WhatsApp
   if (
     process.env.TWILIO_ACCOUNT_SID &&
     process.env.TWILIO_AUTH_TOKEN &&
-    process.env.TWILIO_FROM
+    process.env.TWILIO_WHATSAPP_FROM
   ) {
     const sid = process.env.TWILIO_ACCOUNT_SID;
-    const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString("base64");
+    const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString(
+      "base64"
+    );
+    const fromNum = process.env.TWILIO_WHATSAPP_FROM.startsWith("whatsapp:")
+      ? process.env.TWILIO_WHATSAPP_FROM
+      : `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`;
     const body = new URLSearchParams({
-      To: `+${phone94}`,
-      From: process.env.TWILIO_FROM,
+      To: `whatsapp:+${phone94}`,
+      From: fromNum,
       Body: message,
     });
     const res = await fetch(
@@ -79,19 +125,12 @@ async function dispatchSms(phone94: string, message: string): Promise<{
         body: body.toString(),
       }
     );
-    if (res.ok) return { sent: true, provider: "twilio" };
-    return { sent: false, provider: "twilio", error: await res.text() };
-  }
-
-  // 4. Generic SMS Webhook
-  if (process.env.SMS_WEBHOOK_URL) {
-    const res = await fetch(process.env.SMS_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: `+${phone94}`, message }),
-    });
-    if (res.ok) return { sent: true, provider: "webhook" };
-    return { sent: false, provider: "webhook", error: await res.text() };
+    if (res.ok) return { sent: true, provider: "twilio-whatsapp" };
+    return {
+      sent: false,
+      provider: "twilio-whatsapp",
+      error: await res.text(),
+    };
   }
 
   return { sent: false, provider: "none" };
@@ -106,7 +145,10 @@ export async function POST(req: NextRequest) {
 
     if (!phone || phone.length < 9) {
       return NextResponse.json(
-        { error: "Please enter a valid Phone Number to receive your SMS OTP." },
+        {
+          error:
+            "Please enter a valid WhatsApp Phone Number to receive your OTP.",
+        },
         { status: 400 }
       );
     }
@@ -120,33 +162,36 @@ export async function POST(req: NextRequest) {
 
     await prisma.otpVerification.create({
       data: {
-        email: email || `${phone}@sms.pending`,
+        email: email || `${phone}@whatsapp.pending`,
         phone,
         code,
         expiresAt,
       },
     });
 
-    const smsResult = await dispatchSms(
+    const waResult = await dispatchWhatsAppOtp(
       phone,
-      `A.G. Thineth Thathsara Academy: Your verification OTP is ${code}. Valid for 10 minutes.`
+      code,
+      `*A.G. Thineth Thathsara Academy*\nYour 6-digit registration OTP is: *${code}*\nValid for 10 minutes.`
     );
 
-    if (smsResult.provider === "none") {
-      console.info(`[SMS OTP] To +${phone} (no SMS gateway env configured)`);
+    if (waResult.provider === "none") {
+      console.info(
+        `[WhatsApp OTP] To +${phone} (no WhatsApp Bot env configured)`
+      );
       return NextResponse.json(
         {
           error:
-            "SMS gateway is not configured yet on the server. Add NOTIFY_LK_USER_ID & NOTIFY_LK_API_KEY (or TEXTLK_API_TOKEN / TWILIO_*) in Vercel Environment Variables to send real SMS OTPs.",
+            "WhatsApp Bot is not configured yet on the server. Add WHATSAPP_BOT_WEBHOOK_URL (or WHATSAPP_TOKEN & WHATSAPP_PHONE_NUMBER_ID, or TWILIO_WHATSAPP_FROM) in Vercel Environment Variables.",
         },
         { status: 503 }
       );
     }
 
-    if (!smsResult.sent) {
+    if (!waResult.sent) {
       return NextResponse.json(
         {
-          error: `SMS delivery failed via ${smsResult.provider}. Please check your SMS gateway credentials.`,
+          error: `WhatsApp Bot delivery failed (${waResult.provider}). Please check your WhatsApp Bot configuration.`,
         },
         { status: 502 }
       );
@@ -155,12 +200,12 @@ export async function POST(req: NextRequest) {
     // Never return the OTP code in the response
     return NextResponse.json({
       success: true,
-      message: `A 6-digit OTP has been sent via SMS to ${rawPhone}.`,
+      message: `A 6-digit OTP has been sent via WhatsApp Bot to ${rawPhone}.`,
     });
   } catch (err) {
-    console.error("[Send OTP Error]", err);
+    console.error("[WhatsApp OTP Error]", err);
     return NextResponse.json(
-      { error: "Failed to generate SMS OTP. Please try again." },
+      { error: "Failed to send WhatsApp OTP. Please try again." },
       { status: 500 }
     );
   }
