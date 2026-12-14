@@ -1,16 +1,152 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isEmailBotConfigured, sendEmail } from "@/lib/email";
+
+function normalizeSriLankanPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("0") && digits.length === 10) {
+    return "94" + digits.slice(1);
+  }
+  if (digits.startsWith("94") && digits.length === 11) {
+    return digits;
+  }
+  if (digits.length === 9 && digits.startsWith("7")) {
+    return "94" + digits;
+  }
+  return digits;
+}
+
+async function dispatchWhatsAppOtp(
+  phone94: string,
+  code: string,
+  message: string
+): Promise<{
+  sent: boolean;
+  queued?: boolean;
+  provider: string;
+}> {
+  // 1. Custom WhatsApp Bot Webhook
+  if (process.env.WHATSAPP_BOT_WEBHOOK_URL) {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (process.env.WHATSAPP_BOT_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.WHATSAPP_BOT_TOKEN}`;
+    }
+    try {
+      const res = await fetch(process.env.WHATSAPP_BOT_WEBHOOK_URL, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          phone: phone94,
+          to: `+${phone94}`,
+          whatsappId: `${phone94}@c.us`,
+          code,
+          message,
+        }),
+      });
+      if (res.ok) return { sent: true, provider: "whatsapp-bot-webhook" };
+    } catch {
+      // fall through to queue
+    }
+  }
+
+  // 2. Official Meta WhatsApp Cloud API
+  if (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
+    const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
+    const payload = templateName
+      ? {
+          messaging_product: "whatsapp",
+          to: phone94,
+          type: "template",
+          template: {
+            name: templateName,
+            language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en_US" },
+            components: [
+              {
+                type: "body",
+                parameters: [{ type: "text", text: code }],
+              },
+            ],
+          },
+        }
+      : {
+          messaging_product: "whatsapp",
+          to: phone94,
+          type: "text",
+          text: { body: message },
+        };
+
+    try {
+      const res = await fetch(
+        `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (res.ok) return { sent: true, provider: "whatsapp-cloud-api" };
+    } catch {
+      // fall through to queue
+    }
+  }
+
+  // 3. Twilio WhatsApp
+  if (
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_WHATSAPP_FROM
+  ) {
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString(
+      "base64"
+    );
+    const fromNum = process.env.TWILIO_WHATSAPP_FROM.startsWith("whatsapp:")
+      ? process.env.TWILIO_WHATSAPP_FROM
+      : `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`;
+    const body = new URLSearchParams({
+      To: `whatsapp:+${phone94}`,
+      From: fromNum,
+      Body: message,
+    });
+    try {
+      const res = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${auth}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: body.toString(),
+        }
+      );
+      if (res.ok) return { sent: true, provider: "twilio-whatsapp" };
+    } catch {
+      // fall through to queue
+    }
+  }
+
+  // 4. Queue for ThinethLms WhatsApp Bot Bridge (whatsapp-bot/server.mjs polling)
+  return { sent: false, queued: true, provider: "thinethlms-whatsapp-bot" };
+}
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const rawPhone = String(body.phone || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
+    const phone = normalizeSriLankanPhone(rawPhone);
 
-    if (!email || !email.includes("@")) {
+    if (!phone || phone.length < 9) {
       return NextResponse.json(
-        { error: "Please enter a valid Email Address to receive your OTP." },
+        {
+          error:
+            "Please enter a valid WhatsApp Phone Number to receive your OTP.",
+        },
         { status: 400 }
       );
     }
@@ -19,64 +155,42 @@ export async function POST(req: NextRequest) {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await prisma.otpVerification.deleteMany({
-      where: { email },
+      where: { phone },
     });
 
     await prisma.otpVerification.create({
       data: {
-        email,
-        phone: phone || "email-only",
+        email: email || `${phone}@whatsapp.pending`,
+        phone,
         code,
         expiresAt,
       },
     });
 
-    if (!isEmailBotConfigured()) {
-      return NextResponse.json(
-        {
-          error:
-            "Email Bot is not configured yet on the server. Add RESEND_API_KEY (or SMTP_HOST, SMTP_USER, SMTP_PASS) in Vercel Environment Variables to send Email OTPs.",
-        },
-        { status: 503 }
-      );
-    }
+    const waMessage = `*A.G. Thineth Thathsara Academy*\nYour 6-digit registration OTP is: *${code}*\nValid for 10 minutes.`;
+    const waResult = await dispatchWhatsAppOtp(phone, code, waMessage);
 
-    const emailResult = await sendEmail({
-      to: email,
-      subject: "Your 6-Digit Verification OTP — A.G. Thineth Thathsara Academy",
-      text: `Hello,\n\nYour 6-digit registration verification OTP is: ${code}\n\nThis code is valid for 10 minutes.\n\nA.G. Thineth Thathsara Academy`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #dbeafe; border-radius: 12px;">
-          <h2 style="color: #1d4ed8; margin-bottom: 8px;">Email Verification OTP</h2>
-          <p style="color: #475569; font-size: 14px;">Enter this 6-digit OTP to verify your email and complete your student registration:</p>
-          <div style="background: #eff6ff; border-radius: 10px; padding: 16px; text-align: center; margin: 18px 0;">
-            <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1d4ed8;">${code}</span>
-          </div>
-          <p style="color: #64748b; font-size: 12px;">Valid for 10 minutes. Sent by ThinethLms Email Bot.</p>
-        </div>
-      `,
+    await prisma.whatsAppLog.create({
+      data: {
+        phone,
+        direction: "OUTBOUND",
+        message: waResult.sent
+          ? "6-digit registration OTP sent"
+          : waMessage,
+        provider: waResult.provider,
+        status: waResult.sent ? "SENT" : "QUEUED",
+      },
     });
-
-    if (!emailResult.delivered) {
-      return NextResponse.json(
-        {
-          error: `Email Bot delivery failed (${emailResult.mode}): ${
-            emailResult.error || "Please check your RESEND_API_KEY or SMTP credentials in Vercel."
-          }`,
-        },
-        { status: 502 }
-      );
-    }
 
     // Never return the OTP code in the response
     return NextResponse.json({
       success: true,
-      message: `A 6-digit OTP has been sent to ${email}. Please check your email inbox.`,
+      message: `A 6-digit OTP has been sent via ThinethLms WhatsApp Bot to ${rawPhone}. Please check your WhatsApp.`,
     });
   } catch (err) {
-    console.error("[Send Email OTP Error]", err);
+    console.error("[WhatsApp OTP Error]", err);
     return NextResponse.json(
-      { error: "Failed to send Email OTP. Please try again." },
+      { error: "Failed to generate WhatsApp OTP. Please try again." },
       { status: 500 }
     );
   }

@@ -758,7 +758,7 @@ export default function TeacherAdminPage() {
     { id: "exams", label: "Exams & Grading", icon: FileCheck2 },
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
     { id: "notices", label: "Notice Board", icon: Megaphone },
-    { id: "whatsapp", label: "Email & WhatsApp Bots", icon: MessageCircle },
+    { id: "whatsapp", label: "ThinethLms WhatsApp Bot", icon: MessageCircle },
     { id: "content", label: "About & Support", icon: FileEdit },
     { id: "topmate", label: "Private Topmate.io Hub", icon: Sparkles },
   ];
@@ -2011,101 +2011,9 @@ export default function TeacherAdminPage() {
           </div>
         )}
 
-        {/* 6b. ThinethLms Email & WhatsApp Bots */}
+        {/* 6b. ThinethLms WhatsApp Bot */}
         {tab === "whatsapp" && (
           <div className="space-y-6">
-            {/* ThinethLms Email Bot */}
-            <div className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-xl font-bold text-slate-900">
-                    ThinethLms Email Bot (OTP &amp; Welcome Emails)
-                  </h1>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Sends 6-digit registration OTPs and automated welcome emails with Student IDs.
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    data?.emailBotConfigured
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-amber-100 text-amber-800"
-                  }`}
-                >
-                  {data?.emailBotConfigured
-                    ? "Email Bot Active"
-                    : "Add RESEND_API_KEY or SMTP in Vercel"}
-                </span>
-              </div>
-
-              <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-xs">
-                  <div className="font-bold text-slate-900">
-                    Vercel Environment Variables for Email Bot
-                  </div>
-                  <ul className="mt-1.5 space-y-1 text-slate-600">
-                    <li>
-                      • <strong>Option 1 (Resend — Easiest):</strong> <code>RESEND_API_KEY</code> (and optional <code>RESEND_FROM</code>)
-                    </li>
-                    <li>
-                      • <strong>Option 2 (Gmail SMTP):</strong> <code>SMTP_HOST=smtp.gmail.com</code>, <code>SMTP_PORT=587</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> (App Password)
-                    </li>
-                  </ul>
-                </div>
-
-                <form onSubmit={sendTestEmailBot} className="space-y-2 text-xs">
-                  <input
-                    type="email"
-                    required
-                    placeholder="Recipient Email to Test"
-                    value={emailBotForm.to}
-                    onChange={(e) => setEmailBotForm({ ...emailBotForm, to: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Subject"
-                    value={emailBotForm.subject}
-                    onChange={(e) =>
-                      setEmailBotForm({ ...emailBotForm, subject: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
-                  />
-                  <button className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700">
-                    Send Test Email
-                  </button>
-                </form>
-              </div>
-
-              {data?.emailLogs && data.emailLogs.length > 0 && (
-                <div className="mt-5 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-blue-100 text-[11px] font-bold uppercase text-slate-500">
-                        <th className="pb-2 pr-4">To</th>
-                        <th className="pb-2 pr-4">Subject</th>
-                        <th className="pb-2">Time</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {data.emailLogs.slice(0, 10).map((log) => (
-                        <tr key={log.id}>
-                          <td className="py-2 pr-4 font-semibold text-slate-900">
-                            {log.toEmail}
-                          </td>
-                          <td className="py-2 pr-4 text-slate-700">{log.subject}</td>
-                          <td className="py-2 text-slate-500">
-                            {new Date(log.sentAt).toLocaleString()}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
             <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

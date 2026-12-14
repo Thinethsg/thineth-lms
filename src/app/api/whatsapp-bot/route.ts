@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 
 const VERIFY_TOKEN =
   process.env.WHATSAPP_VERIFY_TOKEN || "thinethlms-whatsapp-verify-2026";
+const BOT_BRIDGE_TOKEN =
+  process.env.WHATSAPP_BOT_TOKEN || "thinethlms-bot-secret-2026";
 
-// Meta WhatsApp Cloud API Webhook Verification
+// Meta WhatsApp Cloud API Webhook Verification + Bot Queue Polling
 export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get("hub.mode");
   const token = req.nextUrl.searchParams.get("hub.verify_token");
@@ -12,6 +14,20 @@ export async function GET(req: NextRequest) {
 
   if (mode === "subscribe" && token === VERIFY_TOKEN && challenge) {
     return new NextResponse(challenge, { status: 200 });
+  }
+
+  // Polling endpoint for whatsapp-bot/server.mjs
+  if (req.nextUrl.searchParams.get("pending") === "1") {
+    const auth = req.headers.get("authorization");
+    if (auth !== `Bearer ${BOT_BRIDGE_TOKEN}`) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const pending = await prisma.whatsAppLog.findMany({
+      where: { direction: "OUTBOUND", status: "QUEUED" },
+      orderBy: { createdAt: "asc" },
+      take: 10,
+    });
+    return NextResponse.json({ pending });
   }
 
   return NextResponse.json({
@@ -56,12 +72,26 @@ async function sendWhatsAppReply(toPhone: string, text: string) {
   }
 }
 
-// Incoming WhatsApp Messages Handler (Meta Cloud API or custom WhatsApp Bot)
+// Incoming WhatsApp Messages Handler + Mark Queued OTPs Sent
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Extract incoming message from Meta Cloud API or custom webhook payload
+    if (body.action === "mark_sent" && body.id) {
+      const auth = req.headers.get("authorization");
+      if (auth !== `Bearer ${BOT_BRIDGE_TOKEN}`) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      await prisma.whatsAppLog.update({
+        where: { id: String(body.id) },
+        data: {
+          status: "SENT",
+          message: "6-digit registration OTP sent via WhatsApp Bot",
+        },
+      });
+      return NextResponse.json({ success: true });
+    }
+
     const metaMsg = body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     const fromPhone = String(metaMsg?.from || body?.from || body?.phone || "").replace(
       /\D/g,
