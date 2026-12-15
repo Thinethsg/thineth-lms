@@ -1,3 +1,3 @@
 {
-  "buildCommand": "npx prisma generate && npx prisma db push --skip-generate && node prisma/seed.mjs && npm run build"
+  "buildCommand": "npx prisma generate && npx prisma db push --skip-generate --accept-data-loss && node prisma/seed.mjs && npm run build"
 }
