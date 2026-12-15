@@ -1,19 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads";
 import { sendWelcomeStudentEmail } from "@/lib/email";
-
-const GOOGLE_VERIFY_COOKIE = "thineth_google_verify";
-
-function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ||
-    "thineth-academy-super-secret-jwt-key-change-in-production-2026";
-  return new TextEncoder().encode(secret);
-}
 
 function isValidSriLankanNIC(nic: string): boolean {
   const cleaned = nic.trim().toUpperCase();
@@ -66,39 +55,6 @@ export async function POST(req: NextRequest) {
         {
           error:
             "Please enter a valid Sri Lankan NIC number (e.g., 200245678912 or 981234567V).",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Verify Google Account Verification cookie
-    const cookieStore = await cookies();
-    const googleToken = cookieStore.get(GOOGLE_VERIFY_COOKIE)?.value;
-    if (!googleToken) {
-      return NextResponse.json(
-        { error: "Please verify your email with Google before registering." },
-        { status: 400 }
-      );
-    }
-
-    let googleEmail = "";
-    try {
-      const { payload } = await jwtVerify(googleToken, getJwtSecret());
-      if (payload.verified === true && typeof payload.email === "string") {
-        googleEmail = payload.email.toLowerCase();
-      }
-    } catch {
-      return NextResponse.json(
-        { error: "Google verification expired. Please verify with Google again." },
-        { status: 400 }
-      );
-    }
-
-    if (!googleEmail || googleEmail !== email) {
-      return NextResponse.json(
-        {
-          error:
-            "Submitted email must match your Google-verified email address.",
         },
         { status: 400 }
       );
@@ -169,7 +125,7 @@ export async function POST(req: NextRequest) {
       academyEmail,
     });
 
-    const response = NextResponse.json(
+    return NextResponse.json(
       {
         success: true,
         message:
@@ -182,12 +138,6 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-    response.cookies.set(GOOGLE_VERIFY_COOKIE, "", {
-      httpOnly: true,
-      path: "/",
-      maxAge: 0,
-    });
-    return response;
   } catch (err) {
     console.error("[Register Error]", err);
     return NextResponse.json(
