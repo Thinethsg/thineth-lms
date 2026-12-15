@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SignJWT } from "jose";
 
-export const GOOGLE_VERIFY_COOKIE = "thineth_google_verify";
+const GOOGLE_VERIFY_COOKIE = "thineth_google_verify";
 
 function getJwtSecret(): Uint8Array {
   const secret =
