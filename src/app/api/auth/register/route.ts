@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads";
 import { sendWelcomeStudentEmail } from "@/lib/email";
+
+const GOOGLE_VERIFY_COOKIE = "thineth_google_verify";
+
+function getJwtSecret(): Uint8Array {
+  const secret =
+    process.env.JWT_SECRET ||
+    "thineth-academy-super-secret-jwt-key-change-in-production-2026";
+  return new TextEncoder().encode(secret);
+}
 
 function isValidSriLankanNIC(nic: string): boolean {
   const cleaned = nic.trim().toUpperCase();
@@ -31,7 +42,6 @@ export async function POST(req: NextRequest) {
     const phone = String(formData.get("phone") || "").trim();
     const nicNumber = String(formData.get("nicNumber") || "").trim().toUpperCase();
     const address = String(formData.get("address") || "").trim();
-    const otpCode = String(formData.get("otpCode") || "").trim();
 
     const profilePhoto = formData.get("profilePhoto");
     const nicFront = formData.get("nicFront");
@@ -61,40 +71,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (otpCode.length !== 6 || !/^\d{6}$/.test(otpCode)) {
+    // Verify Google Account Verification cookie
+    const cookieStore = await cookies();
+    const googleToken = cookieStore.get(GOOGLE_VERIFY_COOKIE)?.value;
+    if (!googleToken) {
       return NextResponse.json(
-        { error: "Please enter the 6-digit WhatsApp OTP sent to your phone number." },
+        { error: "Please verify your email with Google before registering." },
         { status: 400 }
       );
     }
 
-    const digits = phone.replace(/\D/g, "");
-    const normalizedPhone =
-      digits.startsWith("0") && digits.length === 10
-        ? "94" + digits.slice(1)
-        : digits.length === 9 && digits.startsWith("7")
-          ? "94" + digits
-          : digits;
-
-    const otpRecord = await prisma.otpVerification.findFirst({
-      where: {
-        phone: { in: [phone, normalizedPhone] },
-        code: otpCode,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    if (!otpRecord) {
+    let googleEmail = "";
+    try {
+      const { payload } = await jwtVerify(googleToken, getJwtSecret());
+      if (payload.verified === true && typeof payload.email === "string") {
+        googleEmail = payload.email.toLowerCase();
+      }
+    } catch {
       return NextResponse.json(
-        { error: "Invalid or expired WhatsApp OTP. Please request a new OTP." },
+        { error: "Google verification expired. Please verify with Google again." },
         { status: 400 }
       );
     }
 
-    await prisma.otpVerification.deleteMany({
-      where: { phone: { in: [phone, normalizedPhone] } },
-    });
+    if (!googleEmail || googleEmail !== email) {
+      return NextResponse.json(
+        {
+          error:
+            "Submitted email must match your Google-verified email address.",
+        },
+        { status: 400 }
+      );
+    }
 
     if (
       !(profilePhoto instanceof File) ||
@@ -161,7 +169,7 @@ export async function POST(req: NextRequest) {
       academyEmail,
     });
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         success: true,
         message:
@@ -174,6 +182,12 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
+    response.cookies.set(GOOGLE_VERIFY_COOKIE, "", {
+      httpOnly: true,
+      path: "/",
+      maxAge: 0,
+    });
+    return response;
   } catch (err) {
     console.error("[Register Error]", err);
     return NextResponse.json(
