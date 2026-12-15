@@ -2021,7 +2021,7 @@ export default function TeacherAdminPage() {
                     ThinethLms WhatsApp Bot (Vercel Setup)
                   </h1>
                   <p className="mt-1 text-xs text-slate-600">
-                    Sends 6-digit registration OTPs via WhatsApp and auto-replies to student messages (<code>BANK</code>, <code>CLASSES</code>, <code>HELP</code>).
+                    Auto-replies to student WhatsApp messages (<code>BANK</code>, <code>CLASSES</code>, <code>HELP</code>).
                   </p>
                 </div>
                 <span
@@ -2078,7 +2078,7 @@ export default function TeacherAdminPage() {
 
             <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm">
               <h2 className="mb-4 text-base font-bold text-slate-900">
-                WhatsApp Bot OTP &amp; Message Logs ({data?.whatsAppLogs?.length || 0})
+                WhatsApp Bot Message Logs ({data?.whatsAppLogs?.length || 0})
               </h2>
               {!data?.whatsAppLogs || data.whatsAppLogs.length === 0 ? (
                 <p className="text-sm text-slate-500">No WhatsApp bot activity yet.</p>
