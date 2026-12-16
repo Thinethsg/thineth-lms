@@ -83,7 +83,6 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     studentId: string;
-    academyEmail: string;
     email: string;
     message: string;
   } | null>(null);
@@ -140,9 +139,6 @@ export default function RegisterPage() {
       } else {
         setSuccessData({
           studentId: data.studentId,
-          academyEmail:
-            data.academyEmail ||
-            `${data.studentId.toLowerCase()}@thinetheduacademy.lk`,
           email: data.email,
           message: data.message,
         });
@@ -174,15 +170,12 @@ export default function RegisterPage() {
             <div className="mx-auto mt-6 max-w-md space-y-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-6">
               <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                 <Mail className="h-4 w-4" />
-                Official Student ID &amp; Barcode ({successData.email})
+                Official Student ID &amp; Barcode
               </div>
               <div className="text-3xl font-extrabold tracking-widest text-blue-700">
                 {successData.studentId}
               </div>
               <StudentBarcode studentId={successData.studentId} />
-              <div className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-800">
-                Academy Email: {successData.academyEmail}
-              </div>
             </div>
 
             <div className="mt-8 flex justify-center gap-3">

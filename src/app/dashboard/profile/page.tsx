@@ -96,13 +96,6 @@ export default function StudentProfilePage() {
               <p className="mt-1 text-sm font-bold tracking-wider text-blue-600">
                 Student ID: {student?.studentId || "------"}
               </p>
-              <p className="mt-0.5 text-xs font-semibold text-indigo-700">
-                Academy Student Email:{" "}
-                {student?.academyEmail ||
-                  (student?.studentId
-                    ? `${student.studentId.toLowerCase()}@thinetheduacademy.lk`
-                    : "------@thinetheduacademy.lk")}
-              </p>
               {student?.studentId && (
                 <div className="mt-3">
                   <StudentBarcode studentId={student.studentId} />

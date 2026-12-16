@@ -887,7 +887,7 @@ export default function TeacherAdminPage() {
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">
-                          {st.email} • Academy: <strong>{st.academyEmail || `${st.studentId}@thinetheduacademy.lk`}</strong> • {st.phone} • NIC: <strong>{st.nicNumber}</strong>
+                          {st.email} • {st.phone} • NIC: <strong>{st.nicNumber}</strong>
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">Address: {st.address}</p>
 
