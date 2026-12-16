@@ -83,8 +83,10 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     studentId: string;
+    academyEmail: string;
     email: string;
     message: string;
+    emailDelivered?: boolean;
   } | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -124,7 +126,14 @@ export default function RegisterPage() {
       });
 
       const rawText = await res.text();
-      let data: Record<string, string> = {};
+      let data: {
+        error?: string;
+        studentId?: string;
+        academyEmail?: string;
+        email?: string;
+        message?: string;
+        emailDelivered?: boolean;
+      } = {};
       try {
         data = JSON.parse(rawText);
       } catch {
@@ -136,11 +145,15 @@ export default function RegisterPage() {
 
       if (!res.ok) {
         setError(data.error || "Registration failed.");
-      } else {
+      } else if (data.studentId) {
         setSuccessData({
           studentId: data.studentId,
-          email: data.email,
-          message: data.message,
+          academyEmail:
+            data.academyEmail ||
+            `${data.studentId.toLowerCase()}@thinetheduacademy.lk`,
+          email: data.email || form.email,
+          message: data.message || "Registration successful!",
+          emailDelivered: Boolean(data.emailDelivered),
         });
       }
     } catch {
@@ -170,12 +183,17 @@ export default function RegisterPage() {
             <div className="mx-auto mt-6 max-w-md space-y-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-6">
               <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                 <Mail className="h-4 w-4" />
-                Official Student ID &amp; Barcode
+                {successData.emailDelivered
+                  ? `Sent to ${successData.email} — Official Student ID & Barcode`
+                  : "Save Your Official Student ID & Barcode"}
               </div>
               <div className="text-3xl font-extrabold tracking-widest text-blue-700">
                 {successData.studentId}
               </div>
               <StudentBarcode studentId={successData.studentId} />
+              <div className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-800">
+                Academy Email: {successData.academyEmail}
+              </div>
             </div>
 
             <div className="mt-8 flex justify-center gap-3">

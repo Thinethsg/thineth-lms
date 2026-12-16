@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
 import { ZoomCheckInModal } from "@/components/ZoomCheckInModal";
+import { StudentBarcode } from "@/components/StudentBarcode";
 import { getLiveSessionStatus } from "@/lib/liveStatus";
 
 interface DashboardData {
   user: {
     studentId: string;
+    academyEmail?: string | null;
     fullName: string;
     verificationStatus: string;
   };
@@ -111,6 +113,27 @@ export default function StudentDashboardPage() {
       studentId={data?.user?.studentId}
     >
       <div className="space-y-6">
+        {/* Digital Student ID & Barcode Card */}
+        {data?.user?.studentId && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                Official LMS Student Pass
+              </div>
+              <div className="mt-1 text-lg font-extrabold text-slate-900">
+                {data.user.fullName} —{" "}
+                <span className="text-blue-700">{data.user.studentId}</span>
+              </div>
+              <div className="mt-0.5 text-xs font-semibold text-slate-600">
+                Academy Email:{" "}
+                {data.user.academyEmail ||
+                  `${data.user.studentId.toLowerCase()}@thinetheduacademy.lk`}
+              </div>
+            </div>
+            <StudentBarcode studentId={data.user.studentId} />
+          </div>
+        )}
+
         {/* Verification Banner */}
         {data?.user?.verificationStatus === "PENDING" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm text-amber-900">
