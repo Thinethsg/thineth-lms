@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-
-function extractZoomMeetingNumber(zoomUrl: string | null, meetingId: string | null): string | null {
-  if (meetingId) {
-    const digits = meetingId.replace(/\D/g, "");
-    if (digits.length >= 9) return digits;
-  }
-  if (zoomUrl) {
-    const match = zoomUrl.match(/\/j\/(\d{9,12})/);
-    if (match?.[1]) return match[1];
-  }
-  return null;
-}
+import { buildWebZoomJoinUrl } from "@/lib/zoom";
 
 export async function POST(req: NextRequest) {
   const session = await requireSession("student");
@@ -117,11 +106,13 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  // Build browser-only Zoom Web Client URL (never desktop app) if Zoom meeting ID is available
-  const meetingNumber = extractZoomMeetingNumber(liveClass.zoomUrl, liveClass.meetingId);
-  const webZoomUrl = meetingNumber
-    ? `https://app.zoom.us/wc/join/${meetingNumber}?uname=${encodeURIComponent(zoomDisplayName)}`
-    : liveClass.zoomUrl;
+  // Build browser-only Zoom Web Client URL preserving pwd & uname so Zoom skips the Enter Meeting Info stage
+  const webZoomUrl = buildWebZoomJoinUrl(
+    liveClass.zoomUrl,
+    liveClass.meetingId,
+    liveClass.passcode,
+    zoomDisplayName
+  );
 
   return NextResponse.json({
     success: true,
