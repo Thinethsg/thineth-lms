@@ -1,34 +1,54 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { GraduationCap, LogIn, UserPlus, HelpCircle, Info, Megaphone } from "lucide-react";
 
 export function PublicNavbar() {
+  const [brandName, setBrandName] = useState("Thineth Gamage Academy");
+  const [brandTagline, setBrandTagline] = useState("Academy & Student LMS");
+  const [showNotices, setShowNotices] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/lms-config")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.config) {
+          setBrandName(d.config.brandName || "Thineth Gamage Academy");
+          setBrandTagline(d.config.brandTagline || "Academy & Student LMS");
+          setShowNotices(d.config.showNoticesLink !== false);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <header className="sticky top-0 z-40 border-b border-blue-100 bg-white/90 shadow-sm shadow-blue-500/5 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/30">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-blue-600 to-sky-500 text-white shadow-md shadow-blue-500/30">
             <GraduationCap className="h-5 w-5" />
           </div>
           <div>
             <span className="block text-sm font-bold tracking-tight text-slate-900">
-              A.G. Thineth Thathsara
+              {brandName}
             </span>
             <span className="block text-xs font-medium text-blue-600">
-              Academy &amp; Student LMS
+              {brandTagline}
             </span>
           </div>
         </Link>
 
         <nav className="hidden items-center gap-5 md:flex">
-          <Link
-            href="/notices"
-            className="flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-blue-600"
-          >
-            <Megaphone className="h-4 w-4 text-blue-500" />
-            Notices
-          </Link>
+          {showNotices && (
+            <Link
+              href="/notices"
+              className="flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-blue-600"
+            >
+              <Megaphone className="h-4 w-4 text-blue-500" />
+              Notices
+            </Link>
+          )}
           <Link
             href="/about"
             className="flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-blue-600"

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isEmailBotConfigured } from "@/lib/email";
+import { getLmsConfig } from "@/lib/lmsConfig";
 
 export async function GET() {
   const session = await requireSession("teacher");
@@ -28,6 +29,7 @@ export async function GET() {
     attendances,
     whatsAppLogs,
     emailLogs,
+    lmsConfig,
   ] = await Promise.all([
     prisma.user.findMany({
       where: { role: "student" },
@@ -113,6 +115,7 @@ export async function GET() {
       orderBy: { sentAt: "desc" },
       take: 30,
     }),
+    getLmsConfig(),
   ]);
 
   return NextResponse.json({
@@ -134,6 +137,7 @@ export async function GET() {
     attendances,
     whatsAppLogs,
     emailLogs,
+    lmsConfig,
     emailBotConfigured: isEmailBotConfigured(),
     whatsAppConfigured: Boolean(
       process.env.WHATSAPP_BOT_WEBHOOK_URL ||

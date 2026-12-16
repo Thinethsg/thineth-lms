@@ -85,9 +85,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const zoomDisplayName = `${student.studentId} - ${student.fullName}`;
+  const zoomDisplayName = `${student.studentId}-${student.fullName} (student)`;
   const zoomRegisteredEmail =
-    student.academyEmail || `${student.studentId}@thinetheduacademy.lk`;
+    student.academyEmail || `${student.studentId.toLowerCase()}@thinetheduacademy.lk`;
 
   await prisma.attendance.upsert({
     where: {

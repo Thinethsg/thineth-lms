@@ -23,6 +23,7 @@ import {
   Clock,
   Trash2,
   MessageCircle,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   COURIER_CARRIERS,
@@ -31,6 +32,9 @@ import {
   TOPMATE_PROFILE_URL,
 } from "@/lib/constants";
 import { getLiveSessionStatus } from "@/lib/liveStatus";
+import { StudentBarcode } from "@/components/StudentBarcode";
+import type { LmsConfig } from "@/lib/lmsConfig";
+import { DEFAULT_LMS_CONFIG } from "@/lib/lmsConfig";
 
 type AdminTab =
   | "students"
@@ -41,6 +45,7 @@ type AdminTab =
   | "deliveries"
   | "notices"
   | "whatsapp"
+  | "personalize"
   | "content"
   | "topmate";
 
@@ -203,6 +208,7 @@ interface AdminOverview {
   }>;
   emailBotConfigured: boolean;
   whatsAppConfigured: boolean;
+  lmsConfig?: LmsConfig;
 }
 
 export default function TeacherAdminPage() {
@@ -312,6 +318,10 @@ export default function TeacherAdminPage() {
     message: "Hello! Your ThinethLms Email Bot on Vercel is working.",
   });
 
+  const [lmsConfigForm, setLmsConfigForm] = useState<LmsConfig>(DEFAULT_LMS_CONFIG);
+  const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [newSectionBody, setNewSectionBody] = useState("");
+
   const [topmateForm, setTopmateForm] = useState({
     sessionName: "Breaking into Design — 30-min Video",
     menteeName: "",
@@ -351,6 +361,9 @@ export default function TeacherAdminPage() {
         body: d.about.body,
         highlightsText: hl,
       });
+    }
+    if (d.lmsConfig) {
+      setLmsConfigForm(d.lmsConfig);
     }
   }
 
@@ -738,6 +751,23 @@ export default function TeacherAdminPage() {
     await loadOverview();
   }
 
+  async function saveLmsConfig(e?: React.FormEvent, overrideConfig?: LmsConfig) {
+    if (e) e.preventDefault();
+    const payload = overrideConfig || lmsConfigForm;
+    const res = await fetch("/api/admin/content", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_lms_config",
+        config: payload,
+      }),
+    });
+    if (res.ok) {
+      setBanner("Personalized LMS settings & sections saved!");
+      await loadOverview();
+    }
+  }
+
   async function addTopmateNote(e: React.FormEvent) {
     e.preventDefault();
     await fetch("/api/admin/topmate", {
@@ -759,6 +789,7 @@ export default function TeacherAdminPage() {
     { id: "deliveries", label: "SL Post & Couriers", icon: PackageCheck },
     { id: "notices", label: "Notice Board", icon: Megaphone },
     { id: "whatsapp", label: "ThinethLms WhatsApp Bot", icon: MessageCircle },
+    { id: "personalize", label: "Personalize LMS & Sections", icon: SlidersHorizontal },
     { id: "content", label: "About & Support", icon: FileEdit },
     { id: "topmate", label: "Private Topmate.io Hub", icon: Sparkles },
   ];
@@ -772,8 +803,8 @@ export default function TeacherAdminPage() {
             <LockKeyhole className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-sm font-bold">Teacher Admin</div>
-            <div className="text-[11px] text-slate-400">A.G. Thineth Thathsara</div>
+            <div className="text-sm font-bold">Thineth Gamage Academy</div>
+            <div className="text-[11px] text-blue-200">Teacher Admin Portal</div>
           </div>
         </div>
 
@@ -860,7 +891,8 @@ export default function TeacherAdminPage() {
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">Address: {st.address}</p>
 
-                        <div className="mt-2 flex gap-3 text-xs">
+                        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                          {st.studentId && <StudentBarcode studentId={st.studentId} />}
                           {st.nicFrontUrl && (
                             <a
                               href={st.nicFrontUrl}
@@ -2120,6 +2152,261 @@ export default function TeacherAdminPage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 6c. Admin-Only Personalized LMS & Home Sections/Tools */}
+        {tab === "personalize" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={(e) => saveLmsConfig(e)}
+              className="space-y-5 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h1 className="text-xl font-bold text-slate-900">
+                  Personalize LMS &amp; Homepage Sections (Admin Only)
+                </h1>
+                <p className="mt-1 text-xs text-slate-500">
+                  Customize academy branding, toggle homepage sections &amp; student portal tools, and add or remove custom homepage sections.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Academy Brand Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lmsConfigForm.brandName}
+                    onChange={(e) =>
+                      setLmsConfigForm({ ...lmsConfigForm, brandName: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Tagline
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lmsConfigForm.brandTagline}
+                    onChange={(e) =>
+                      setLmsConfigForm({ ...lmsConfigForm, brandTagline: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Hero Badge
+                  </label>
+                  <input
+                    type="text"
+                    value={lmsConfigForm.heroBadge}
+                    onChange={(e) =>
+                      setLmsConfigForm({ ...lmsConfigForm, heroBadge: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Hero Title
+                  </label>
+                  <input
+                    type="text"
+                    value={lmsConfigForm.heroTitle}
+                    onChange={(e) =>
+                      setLmsConfigForm({ ...lmsConfigForm, heroTitle: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Hero Subtitle
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={lmsConfigForm.heroSubtitle}
+                    onChange={(e) =>
+                      setLmsConfigForm({ ...lmsConfigForm, heroSubtitle: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                  Show / Remove Homepage Sections
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-5 text-xs font-semibold text-slate-700">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={lmsConfigForm.showFeaturesSection}
+                      onChange={(e) =>
+                        setLmsConfigForm({
+                          ...lmsConfigForm,
+                          showFeaturesSection: e.target.checked,
+                        })
+                      }
+                    />
+                    Show Platform Features Section
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={lmsConfigForm.showCoursesSection}
+                      onChange={(e) =>
+                        setLmsConfigForm({
+                          ...lmsConfigForm,
+                          showCoursesSection: e.target.checked,
+                        })
+                      }
+                    />
+                    Show Active Courses Section
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={lmsConfigForm.showNoticesLink}
+                      onChange={(e) =>
+                        setLmsConfigForm({
+                          ...lmsConfigForm,
+                          showNoticesLink: e.target.checked,
+                        })
+                      }
+                    />
+                    Show Notices in Top Navbar
+                  </label>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                  Enable / Remove Student Portal Tools
+                </h2>
+                <div className="mt-3 grid gap-2 text-xs font-semibold text-slate-700 sm:grid-cols-3">
+                  {(
+                    [
+                      ["courses", "Courses & Bundles"],
+                      ["classes", "Live & Recorded Classes"],
+                      ["notices", "Notice Board"],
+                      ["payments", "Payments & Slips"],
+                      ["exams", "Exam Portal"],
+                      ["tracking", "Courier & SL Post"],
+                      ["aiTutor", "24/7 AI Tutor"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={lmsConfigForm.enabledTools[key]}
+                        onChange={(e) =>
+                          setLmsConfigForm({
+                            ...lmsConfigForm,
+                            enabledTools: {
+                              ...lmsConfigForm.enabledTools,
+                              [key]: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <button className="rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-sky-700">
+                Save LMS Personalization
+              </button>
+            </form>
+
+            {/* Add / Remove Custom Homepage Sections */}
+            <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm space-y-4">
+              <h2 className="text-base font-bold text-slate-900">
+                Add / Remove Custom Homepage Sections
+              </h2>
+              <div className="grid gap-3">
+                <input
+                  type="text"
+                  placeholder="Section Title (e.g., 2026 A/L Top Island Ranks)"
+                  value={newSectionTitle}
+                  onChange={(e) => setNewSectionTitle(e.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <textarea
+                  rows={3}
+                  placeholder="Section content..."
+                  value={newSectionBody}
+                  onChange={(e) => setNewSectionBody(e.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!newSectionTitle.trim() || !newSectionBody.trim()) return;
+                    const updated: LmsConfig = {
+                      ...lmsConfigForm,
+                      customSections: [
+                        ...lmsConfigForm.customSections,
+                        {
+                          id: String(Date.now()),
+                          title: newSectionTitle.trim(),
+                          body: newSectionBody.trim(),
+                        },
+                      ],
+                    };
+                    setLmsConfigForm(updated);
+                    setNewSectionTitle("");
+                    setNewSectionBody("");
+                    await saveLmsConfig(undefined, updated);
+                  }}
+                  className="w-fit rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  + Add Custom Section
+                </button>
+              </div>
+
+              {lmsConfigForm.customSections.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  {lmsConfigForm.customSections.map((sec) => (
+                    <div
+                      key={sec.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">{sec.title}</div>
+                        <p className="mt-1 text-slate-600">{sec.body}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const updated: LmsConfig = {
+                            ...lmsConfigForm,
+                            customSections: lmsConfigForm.customSections.filter(
+                              (s) => s.id !== sec.id
+                            ),
+                          };
+                          setLmsConfigForm(updated);
+                          await saveLmsConfig(undefined, updated);
+                        }}
+                        className="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-200"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

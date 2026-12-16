@@ -52,5 +52,22 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, faq });
   }
 
+  if (body.action === "update_lms_config") {
+    const configJson = JSON.stringify(body.config || {});
+    const saved = await prisma.siteContent.upsert({
+      where: { key: "lms_config" },
+      update: {
+        title: String(body.config?.brandName || "Thineth Gamage Academy"),
+        body: configJson,
+      },
+      create: {
+        key: "lms_config",
+        title: String(body.config?.brandName || "Thineth Gamage Academy"),
+        body: configJson,
+      },
+    });
+    return NextResponse.json({ success: true, saved });
+  }
+
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

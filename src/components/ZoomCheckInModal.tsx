@@ -115,7 +115,7 @@ export function ZoomCheckInModal({
               Rename Locked — Official Classroom Identity:
             </div>
             <div className="mt-1 font-mono text-sm font-extrabold text-blue-700">
-              {lockedId} - {lockedName}
+              {lockedId}-{lockedName} (student)
             </div>
             <p className="mt-1 text-[11px] text-blue-700">
               Renaming in the Zoom app is disabled. You will join exclusively via your web browser with this verified identity.
@@ -125,7 +125,7 @@ export function ZoomCheckInModal({
           <div>
             <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
               <Lock className="h-3 w-3 text-slate-400" />
-              6-Digit Student ID (Locked)
+              Student ID (Locked)
             </label>
             <input
               type="text"

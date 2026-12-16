@@ -84,7 +84,7 @@ export default function StudentLoginPage() {
               Student Sign In
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Enter your 6-digit Student ID (or studentid@thinetheduacademy.lk) and password
+              Enter your Student ID (e.g., TGL264123) or studentid@thinetheduacademy.lk and password
             </p>
           </div>
 
@@ -97,14 +97,14 @@ export default function StudentLoginPage() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                6-Digit Student ID or Academy Email
+                Student ID or Academy Email
               </label>
               <input
                 type="text"
                 required
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value.trim())}
-                placeholder="482910 or 482910@thinetheduacademy.lk"
+                placeholder="TGL264123 or tgl264123@thinetheduacademy.lk"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>

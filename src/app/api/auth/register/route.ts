@@ -3,22 +3,11 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads";
 import { sendWelcomeStudentEmail } from "@/lib/email";
+import { generateStudentId } from "@/lib/studentId";
 
 function isValidSriLankanNIC(nic: string): boolean {
   const cleaned = nic.trim().toUpperCase();
   return /^(\d{9}[VX]|\d{12})$/.test(cleaned);
-}
-
-async function generateUniqueStudentId(): Promise<string> {
-  for (let i = 0; i < 25; i++) {
-    const candidate = String(Math.floor(100000 + Math.random() * 900000));
-    const exists = await prisma.user.findUnique({
-      where: { studentId: candidate },
-      select: { id: true },
-    });
-    if (!exists) return candidate;
-  }
-  throw new Error("Could not generate unique 6-digit Student ID. Please retry.");
 }
 
 export async function POST(req: NextRequest) {
@@ -31,6 +20,8 @@ export async function POST(req: NextRequest) {
     const phone = String(formData.get("phone") || "").trim();
     const nicNumber = String(formData.get("nicNumber") || "").trim().toUpperCase();
     const address = String(formData.get("address") || "").trim();
+    const genderRaw = String(formData.get("gender") || "MALE").toUpperCase();
+    const gender: "MALE" | "FEMALE" = genderRaw === "FEMALE" ? "FEMALE" : "MALE";
 
     const profilePhoto = formData.get("profilePhoto");
     const nicFront = formData.get("nicFront");
@@ -94,8 +85,8 @@ export async function POST(req: NextRequest) {
       saveUploadedFile(nicBack, "nics"),
     ]);
 
-    const studentId = await generateUniqueStudentId();
-    const academyEmail = `${studentId}@thinetheduacademy.lk`;
+    const studentId = await generateStudentId(gender);
+    const academyEmail = `${studentId.toLowerCase()}@thinetheduacademy.lk`;
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
@@ -103,6 +94,7 @@ export async function POST(req: NextRequest) {
         role: "student",
         studentId,
         academyEmail,
+        gender,
         fullName,
         email,
         passwordHash,
@@ -123,15 +115,16 @@ export async function POST(req: NextRequest) {
       fullName: user.fullName,
       studentId,
       academyEmail,
-    });
+    }).catch(() => ({ delivered: false, mode: "local-log" as const }));
 
     return NextResponse.json(
       {
         success: true,
         message:
-          "Registration successful! Please check your email for your unique 6-digit Student ID, Academy Email, and login instructions.",
+          "Registration successful! Your official Student ID, Barcode, and Academy Email are ready.",
         studentId,
         academyEmail,
+        gender,
         email: user.email,
         verificationStatus: user.verificationStatus,
         emailMode: emailResult.mode,

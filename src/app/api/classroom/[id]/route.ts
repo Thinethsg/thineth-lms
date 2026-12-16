@@ -63,7 +63,7 @@ export async function GET(
     select: { fullName: true, studentId: true, academyEmail: true },
   });
 
-  const displayName = `${student?.studentId || ""} - ${student?.fullName || ""}`;
+  const displayName = `${student?.studentId || ""}-${student?.fullName || ""} (student)`;
   const meetingNumber = extractZoomMeetingNumber(liveClass.zoomUrl, liveClass.meetingId);
   const webZoomUrl = meetingNumber
     ? `https://app.zoom.us/wc/join/${meetingNumber}?uname=${encodeURIComponent(displayName)}`

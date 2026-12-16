@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, MapPin, Phone, Mail, Save, UserCircle2, CheckCircle2 } from "lucide-react";
 import { StudentShell } from "@/components/StudentShell";
+import { StudentBarcode } from "@/components/StudentBarcode";
 
 interface StudentProfile {
   studentId: string;
@@ -93,15 +94,20 @@ export default function StudentProfilePage() {
               </div>
 
               <p className="mt-1 text-sm font-bold tracking-wider text-blue-600">
-                6-Digit Student ID: {student?.studentId || "------"}
+                Student ID: {student?.studentId || "------"}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-indigo-700">
                 Academy Student Email:{" "}
                 {student?.academyEmail ||
                   (student?.studentId
-                    ? `${student.studentId}@thinetheduacademy.lk`
+                    ? `${student.studentId.toLowerCase()}@thinetheduacademy.lk`
                     : "------@thinetheduacademy.lk")}
               </p>
+              {student?.studentId && (
+                <div className="mt-3">
+                  <StudentBarcode studentId={student.studentId} />
+                </div>
+              )}
 
               <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-600">
                 <span className="flex items-center gap-1.5">

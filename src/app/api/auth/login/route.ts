@@ -33,20 +33,21 @@ export async function POST(req: NextRequest) {
         );
       }
     } else {
-      const rawId = String(body.studentId || "").trim().toLowerCase();
-      const extractedId = rawId.endsWith("@thinetheduacademy.lk")
+      const rawId = String(body.studentId || "").trim();
+      const withoutDomain = rawId.toLowerCase().endsWith("@thinetheduacademy.lk")
         ? rawId.split("@")[0]
         : rawId;
-      if (!/^\d{6}$/.test(extractedId)) {
+      const normalizedId = withoutDomain.toUpperCase();
+      if (!/^(TGL\d{6}|\d{6})$/.test(normalizedId)) {
         return NextResponse.json(
           {
             error:
-              "Please enter a valid 6-digit Student ID or studentid@thinetheduacademy.lk email.",
+              "Please enter a valid Student ID (e.g., TGL264123) or studentid@thinetheduacademy.lk email.",
           },
           { status: 400 }
         );
       }
-      user = await prisma.user.findUnique({ where: { studentId: extractedId } });
+      user = await prisma.user.findUnique({ where: { studentId: normalizedId } });
       if (!user || user.role !== "student") {
         return NextResponse.json(
           { error: "Invalid Student ID or password." },

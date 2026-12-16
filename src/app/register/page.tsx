@@ -11,6 +11,58 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PublicNavbar } from "@/components/Navbar";
+import { StudentBarcode } from "@/components/StudentBarcode";
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 350 * 1024) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1000;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, "");
+          resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+        },
+        "image/jpeg",
+        0.78
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
 
 export default function RegisterPage() {
   const [form, setForm] = useState({
@@ -18,6 +70,7 @@ export default function RegisterPage() {
     email: "",
     password: "",
     phone: "",
+    gender: "MALE" as "MALE" | "FEMALE",
     nicNumber: "",
     address: "",
   });
@@ -40,41 +93,64 @@ export default function RegisterPage() {
     setError(null);
 
     if (!profilePhoto || !nicFront || !nicBack) {
-      setError("Please upload your Clear Profile Photo, NIC Front Photo, and NIC Back Photo.");
+      setError(
+        "Please upload your Clear Profile Photo, NIC Front Photo, and NIC Back Photo."
+      );
       return;
     }
 
     setLoading(true);
     try {
+      const [cProfile, cFront, cBack] = await Promise.all([
+        compressImageIfNeeded(profilePhoto),
+        compressImageIfNeeded(nicFront),
+        compressImageIfNeeded(nicBack),
+      ]);
+
       const fd = new FormData();
       fd.append("fullName", form.fullName);
       fd.append("email", form.email);
       fd.append("password", form.password);
       fd.append("phone", form.phone);
+      fd.append("gender", form.gender);
       fd.append("nicNumber", form.nicNumber);
       fd.append("address", form.address);
-      fd.append("profilePhoto", profilePhoto);
-      fd.append("nicFront", nicFront);
-      fd.append("nicBack", nicBack);
+      fd.append("profilePhoto", cProfile);
+      fd.append("nicFront", cFront);
+      fd.append("nicBack", cBack);
 
       const res = await fetch("/api/auth/register", {
         method: "POST",
         body: fd,
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: Record<string, string> = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        setError(
+          `Server returned ${res.status}: ${rawText.slice(0, 140) || "Unexpected response"}`
+        );
+        return;
+      }
+
       if (!res.ok) {
         setError(data.error || "Registration failed.");
       } else {
         setSuccessData({
           studentId: data.studentId,
-          academyEmail: data.academyEmail || `${data.studentId}@thinetheduacademy.lk`,
+          academyEmail:
+            data.academyEmail ||
+            `${data.studentId.toLowerCase()}@thinetheduacademy.lk`,
           email: data.email,
           message: data.message,
         });
       }
     } catch {
-      setError("Network error while registering. Please try again.");
+      setError(
+        "Connection error while registering. Please ensure your files are under 4 MB and try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -95,18 +171,16 @@ export default function RegisterPage() {
             </h1>
             <p className="mt-2 text-sm text-slate-600">{successData.message}</p>
 
-            <div className="mx-auto mt-6 max-w-sm rounded-xl border border-blue-200 bg-blue-50 p-5">
+            <div className="mx-auto mt-6 max-w-md space-y-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-6">
               <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                 <Mail className="h-4 w-4" />
-                Check Your Email ({successData.email})
+                Official Student ID &amp; Barcode ({successData.email})
               </div>
-              <p className="mt-2 text-xs text-slate-600">
-                Your unique 6-digit Student ID &amp; Academy Email:
-              </p>
-              <div className="mt-2 text-3xl font-extrabold tracking-widest text-blue-700">
+              <div className="text-3xl font-extrabold tracking-widest text-blue-700">
                 {successData.studentId}
               </div>
-              <div className="mt-2 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-blue-800">
+              <StudentBarcode studentId={successData.studentId} />
+              <div className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-blue-800">
                 Academy Email: {successData.academyEmail}
               </div>
             </div>
@@ -114,7 +188,7 @@ export default function RegisterPage() {
             <div className="mt-8 flex justify-center gap-3">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:from-blue-700 hover:to-indigo-700"
               >
                 Proceed to Student Sign In
                 <ArrowRight className="h-4 w-4" />
@@ -126,13 +200,13 @@ export default function RegisterPage() {
             <div className="mb-6 border-b border-slate-100 pb-5">
               <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                 <UserCheck className="h-3.5 w-3.5" />
-                Student Registration &amp; Verification Portal
+                Thineth Gamage Academy — Student Registration
               </div>
               <h1 className="mt-3 text-2xl font-bold text-slate-900">
                 Create Your Student Account
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Complete all fields and upload your clear photo &amp; Sri Lankan NIC images to receive your unique 6-digit Student ID.
+                Complete all fields and upload your clear photo &amp; Sri Lankan NIC images to generate your official Student ID (<code>TGL...</code>) and Barcode.
               </p>
             </div>
 
@@ -172,7 +246,7 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Password (min 6 chars) *
@@ -199,6 +273,24 @@ export default function RegisterPage() {
                     placeholder="+94 77 123 4567"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                   />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Gender (For Student ID) *
+                  </label>
+                  <select
+                    value={form.gender}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        gender: e.target.value === "FEMALE" ? "FEMALE" : "MALE",
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="MALE">Male (Code: 4)</option>
+                    <option value="FEMALE">Female (Code: 5)</option>
+                  </select>
                 </div>
               </div>
 
@@ -235,7 +327,7 @@ export default function RegisterPage() {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <ShieldCheck className="h-4 w-4 text-blue-600" />
-                  Identity &amp; Photo Verification Uploads
+                  Identity &amp; Photo Verification Uploads (Auto-Compressed)
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center hover:border-blue-400">
@@ -294,12 +386,12 @@ export default function RegisterPage() {
                 className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-500/25 transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
               >
                 {loading
-                  ? "Creating Account & Generating Student ID..."
-                  : "Complete Registration & Generate 6-Digit Student ID"}
+                  ? "Compressing Photos & Generating Student ID..."
+                  : "Complete Registration & Generate Student ID"}
               </button>
 
               <p className="text-center text-xs text-slate-500">
-                Already have your 6-digit Student ID?{" "}
+                Already have your Student ID?{" "}
                 <Link href="/login" className="font-semibold text-blue-600 hover:underline">
                   Sign in here
                 </Link>
