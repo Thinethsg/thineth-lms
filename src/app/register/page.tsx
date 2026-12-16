@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Upload,
   ShieldCheck,
-  Mail,
   ArrowRight,
   UserCheck,
 } from "lucide-react";
@@ -86,7 +85,6 @@ export default function RegisterPage() {
     academyEmail: string;
     email: string;
     message: string;
-    emailDelivered?: boolean;
   } | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -126,14 +124,7 @@ export default function RegisterPage() {
       });
 
       const rawText = await res.text();
-      let data: {
-        error?: string;
-        studentId?: string;
-        academyEmail?: string;
-        email?: string;
-        message?: string;
-        emailDelivered?: boolean;
-      } = {};
+      let data: Record<string, string> = {};
       try {
         data = JSON.parse(rawText);
       } catch {
@@ -145,15 +136,14 @@ export default function RegisterPage() {
 
       if (!res.ok) {
         setError(data.error || "Registration failed.");
-      } else if (data.studentId) {
+      } else {
         setSuccessData({
           studentId: data.studentId,
           academyEmail:
             data.academyEmail ||
             `${data.studentId.toLowerCase()}@thinetheduacademy.lk`,
-          email: data.email || form.email,
-          message: data.message || "Registration successful!",
-          emailDelivered: Boolean(data.emailDelivered),
+          email: data.email,
+          message: data.message,
         });
       }
     } catch {
@@ -182,10 +172,8 @@ export default function RegisterPage() {
 
             <div className="mx-auto mt-6 max-w-md space-y-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-6">
               <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
-                <Mail className="h-4 w-4" />
-                {successData.emailDelivered
-                  ? `Sent to ${successData.email} — Official Student ID & Barcode`
-                  : "Save Your Official Student ID & Barcode"}
+                <ShieldCheck className="h-4 w-4" />
+                LMS Student ID &amp; Barcode (Save This)
               </div>
               <div className="text-3xl font-extrabold tracking-widest text-blue-700">
                 {successData.studentId}

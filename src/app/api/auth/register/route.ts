@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { saveUploadedFile } from "@/lib/uploads";
-import { sendWelcomeStudentEmail } from "@/lib/email";
 import { generateStudentId } from "@/lib/studentId";
 
 function isValidSriLankanNIC(nic: string): boolean {
@@ -109,27 +108,16 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const emailResult = await sendWelcomeStudentEmail({
-      userId: user.id,
-      to: user.email,
-      fullName: user.fullName,
-      studentId,
-      academyEmail,
-    }).catch(() => ({ delivered: false, mode: "local-log" as const }));
-
     return NextResponse.json(
       {
         success: true,
-        message: emailResult.delivered
-          ? "Registration successful! Your official Student ID, Barcode, and Academy Email have been sent to your email and are shown below."
-          : "Registration successful! Please save your official Student ID, Barcode, and Academy Email below to sign in.",
+        message:
+          "Registration successful! Save your Student ID, Barcode, and Academy Email below to sign in to the LMS.",
         studentId,
         academyEmail,
         gender,
         email: user.email,
         verificationStatus: user.verificationStatus,
-        emailDelivered: emailResult.delivered,
-        emailMode: emailResult.mode,
       },
       { status: 201 }
     );
