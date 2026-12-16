@@ -257,6 +257,7 @@ export default function TeacherAdminPage() {
     zoomUrl: "",
     meetingId: "",
     passcode: "",
+    syncTopmate: false,
   });
 
   const [ytLiveForm, setYtLiveForm] = useState({
@@ -526,7 +527,23 @@ export default function TeacherAdminPage() {
         passcode: liveForm.passcode,
       }),
     });
-    setBanner("Zoom live class scheduled.");
+    if (liveForm.syncTopmate) {
+      await fetch("/api/admin/topmate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionName: liveForm.title,
+          menteeName: "LMS Cohort / Topmate Zoom",
+          scheduledAt: `${liveForm.scheduledDate} ${liveForm.scheduledTime}`,
+          notes: `Zoom URL: ${liveForm.zoomUrl}`,
+        }),
+      });
+    }
+    setBanner(
+      liveForm.syncTopmate
+        ? "Zoom live class scheduled and synced to Private Topmate.io Hub!"
+        : "Zoom live class scheduled."
+    );
     setLiveForm((f) => ({
       ...f,
       title: "",
@@ -534,6 +551,7 @@ export default function TeacherAdminPage() {
       zoomUrl: "",
       meetingId: "",
       passcode: "",
+      syncTopmate: false,
     }));
     await loadOverview();
   }
@@ -887,7 +905,7 @@ export default function TeacherAdminPage() {
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">
-                          {st.email} • {st.phone} • NIC: <strong>{st.nicNumber}</strong>
+                          {st.email} • Academy: <strong>{st.academyEmail || `${st.studentId}@thinetheduacademy.lk`}</strong> • {st.phone} • NIC: <strong>{st.nicNumber}</strong>
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">Address: {st.address}</p>
 
@@ -1269,6 +1287,29 @@ export default function TeacherAdminPage() {
                 onChange={(e) => setLiveForm({ ...liveForm, zoomUrl: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs">
+                <label className="flex items-center gap-2 font-semibold text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={liveForm.syncTopmate}
+                    onChange={(e) =>
+                      setLiveForm({ ...liveForm, syncTopmate: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-amber-300 text-amber-600"
+                  />
+                  Topmate.io Zoom Sync (Admin Only)
+                </label>
+                <a
+                  href={TOPMATE_PROFILE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 font-bold text-slate-950 hover:bg-amber-400"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Schedule on Topmate.io
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
               <button className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20">
                 Publish Zoom Class
               </button>
