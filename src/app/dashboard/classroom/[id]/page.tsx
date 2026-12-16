@@ -228,7 +228,7 @@ export default function WebBrowserClassroomPage() {
                   </div>
 
                   <span className="text-[11px] text-slate-400">
-                    Other participants hidden • Browser mode active
+                    Audio auto-connected (Muted) • Other participants hidden • Browser mode active
                   </span>
                 </div>
               </div>

@@ -41,5 +41,9 @@ export function buildWebZoomJoinUrl(
   if (tk) wc.searchParams.set("tk", tk);
   wc.searchParams.set("uname", displayName);
   wc.searchParams.set("prefer", "1");
+  // Auto-connect computer audio and mute participant microphone on entry
+  wc.searchParams.set("zc", "0");
+  wc.searchParams.set("mute", "1");
+  wc.searchParams.set("video", "0");
   return wc.toString();
 }
